@@ -18,7 +18,6 @@ import jakarta.data.Order;
 import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.context.RequestScoped;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.ws.rs.BadRequestException;
@@ -76,7 +75,6 @@ class GeneratedResourceCdiTest {
                     .scope(ApplicationScoped.class).creating(PRODUCTS).build())
             .addBeans(MockBean.<CustomerRepository>builder().types(CustomerRepository.class)
                     .scope(ApplicationScoped.class).creating(CUSTOMERS).build())
-            .activate(RequestScoped.class)
             .build();
 
     @BeforeEach
@@ -145,7 +143,7 @@ class GeneratedResourceCdiTest {
             Bean<?> bean = manager.resolve(manager.getBeans(type));
             products().existsByName("probe");
             customers().existsByName("probe");
-            return manager.getContext(RequestScoped.class).get(bean);
+            return manager.getContext(ApplicationScoped.class).get(bean);
         }
 
         private Object field(Object target, String name) throws Exception {
