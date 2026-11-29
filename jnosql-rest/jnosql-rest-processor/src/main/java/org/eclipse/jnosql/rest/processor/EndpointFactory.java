@@ -60,6 +60,7 @@ final class EndpointFactory {
     private static final String BY = DATA_PACKAGE + "By";
     private static final String WS_PACKAGE = "jakarta.ws.rs.";
     private static final String PATH = WS_PACKAGE + "Path";
+    private static final String REST_PATH = "org.eclipse.jnosql.rest.RestPath";
     private static final String PATH_PARAM = WS_PACKAGE + "PathParam";
     private static final String QUERY_PARAM = WS_PACKAGE + "QueryParam";
     private static final Set<String> UNSUPPORTED_BINDINGS = Set.of(WS_PACKAGE + "HeaderParam",
@@ -156,7 +157,7 @@ final class EndpointFactory {
         boolean standardOwner = ((TypeElement) method.getEnclosingElement()).getQualifiedName().toString()
                 .startsWith(DATA_PACKAGE);
         Classified classified = classify(method, standardOwner);
-        boolean explicit = Annotations.has(method, PATH);
+        boolean explicit = routeDeclared(method);
         Element target = standardOwner ? repository.element() : method;
         if (method.getAnnotation(RestExclude.class) != null || repository.exposure() == RestExposure.NONE) {
             return;
@@ -188,7 +189,7 @@ final class EndpointFactory {
         }
         UriTemplate declared = null;
         if (explicit) {
-            declared = UriTemplate.of(Annotations.rawStringValue(method, PATH).orElse(""));
+            declared = UriTemplate.of(declaredRoute(method));
             if (declared.problem() != null) {
                 diagnostics.error(method, "The @Path of " + method.getSimpleName() + " is not a valid URI template: "
                         + declared.problem() + ".");
@@ -196,6 +197,17 @@ final class EndpointFactory {
             }
         }
         generate(method, classified, declared, standardOwner);
+    }
+
+    private static boolean routeDeclared(ExecutableElement method) {
+        return Annotations.has(method, REST_PATH) || Annotations.has(method, PATH);
+    }
+
+    /** The raw route of {@code @RestPath}, which wins even when empty, else of {@code jakarta.ws.rs.Path}. */
+    private static String declaredRoute(ExecutableElement method) {
+        return Annotations.has(method, REST_PATH)
+                ? Annotations.rawStringValue(method, REST_PATH).orElse("")
+                : Annotations.rawStringValue(method, PATH).orElse("");
     }
 
     private void report(boolean standardOwner, Element target, String message) {
@@ -894,7 +906,7 @@ final class EndpointFactory {
     }
 
     private Spec unsupportedSignature(ExecutableElement method, String reason) {
-        boolean explicit = Annotations.has(method, PATH);
+        boolean explicit = routeDeclared(method);
         String message = "Not exposed over REST: " + method.getSimpleName() + " - " + reason + ".";
         if (explicit) {
             diagnostics.error(method, message);
