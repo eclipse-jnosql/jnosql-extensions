@@ -41,7 +41,7 @@ import java.util.Set;
 public class RestProcessor extends AbstractProcessor {
 
     private static final String MAPSTRUCT_MAPPER = "org.mapstruct.Mapper";
-    private static final String CDI_REQUEST_SCOPED = "jakarta.enterprise.context.RequestScoped";
+    private static final String CDI_APPLICATION_SCOPED = "jakarta.enterprise.context.ApplicationScoped";
 
     private final Set<String> generatedMappers = new LinkedHashSet<>();
     private Diagnostics diagnostics;
@@ -147,7 +147,7 @@ public class RestProcessor extends AbstractProcessor {
                 + ")");
         annotations.add("@" + imports.name("jakarta.ws.rs.Produces") + "(" + media + ".APPLICATION_JSON)");
         annotations.add("@" + imports.name("jakarta.ws.rs.Consumes") + "(" + media + ".APPLICATION_JSON)");
-        annotations.add("@" + imports.name(CDI_REQUEST_SCOPED));
+        annotations.add("@" + imports.name(CDI_APPLICATION_SCOPED));
         AnnotationSource source = new AnnotationSource(imports);
         new SecurityPropagator(diagnostics).select(repository.element())
                 .forEach(mirror -> annotations.add(source.write(mirror)));
