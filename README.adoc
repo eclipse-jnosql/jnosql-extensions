@@ -242,10 +242,11 @@ No additional DTO mapping code is required. Authentication remains the responsib
 REST Repository keeps its API deliberately small:
 
 * `@RestRepository` enables REST generation for a Jakarta Data repository.
+* `@RestPath` overrides the path of a repository method and explicitly selects it for exposure; it is compile-time metadata, so Jakarta REST runtimes never mistake the repository method for a resource method. `jakarta.ws.rs.Path` remains supported and `@RestPath` takes precedence when both are present.
 * `@RestExclude` prevents selected repository methods from being exposed.
 * `@RestDTO` enables automatic DTO generation and attribute exclusions through `exclude`, `excludeFromRequest`, and `excludeFromResponse`.
 
-For more control, developers can use standard Jakarta REST annotations such as `@Path`, `@PathParam`, and `@QueryParam`, along with the supported Jakarta authorization annotations.
+For more control, developers can use `@RestPath` and the standard Jakarta REST annotations `@PathParam` and `@QueryParam` (or `jakarta.ws.rs.Path` in place of `@RestPath`), along with the supported Jakarta authorization annotations.
 
 **No proprietary security model. No new REST framework to learn. Just Jakarta EE.**
 
