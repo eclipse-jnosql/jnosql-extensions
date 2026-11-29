@@ -14,7 +14,7 @@
  */
 package org.eclipse.jnosql.rest.tests;
 
-import jakarta.enterprise.context.RequestScoped;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -62,14 +62,14 @@ class GeneratedResourceTest {
     class WhenTheClassIsInspected {
 
         @Test
-        @DisplayName("Should use the repository path, JSON media types and the request scope")
+        @DisplayName("Should use the repository path, JSON media types and the application scope")
         void shouldDeclareResourceAnnotations() {
             Class<?> resource = ProductRepositoryResource.class;
 
             assertThat(resource.getAnnotation(Path.class).value()).isEqualTo("/products");
             assertThat(resource.getAnnotation(Produces.class).value()).containsExactly(MediaType.APPLICATION_JSON);
             assertThat(resource.getAnnotation(Consumes.class).value()).containsExactly(MediaType.APPLICATION_JSON);
-            assertThat(resource.isAnnotationPresent(RequestScoped.class)).isTrue();
+            assertThat(resource.isAnnotationPresent(ApplicationScoped.class)).isTrue();
         }
 
         @Test

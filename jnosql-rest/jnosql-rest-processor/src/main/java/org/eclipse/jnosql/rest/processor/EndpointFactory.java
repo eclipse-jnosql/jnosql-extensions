@@ -60,6 +60,7 @@ final class EndpointFactory {
     private static final String BY = DATA_PACKAGE + "By";
     private static final String WS_PACKAGE = "jakarta.ws.rs.";
     private static final String PATH = WS_PACKAGE + "Path";
+    private static final String REST_PATH = "org.eclipse.jnosql.rest.RestPath";
     private static final String PATH_PARAM = WS_PACKAGE + "PathParam";
     private static final String QUERY_PARAM = WS_PACKAGE + "QueryParam";
     private static final Set<String> UNSUPPORTED_BINDINGS = Set.of(WS_PACKAGE + "HeaderParam",
@@ -156,14 +157,14 @@ final class EndpointFactory {
         boolean standardOwner = ((TypeElement) method.getEnclosingElement()).getQualifiedName().toString()
                 .startsWith(DATA_PACKAGE);
         Classified classified = classify(method, standardOwner);
-        boolean explicit = Annotations.has(method, PATH);
+        boolean explicit = routeDeclared(method);
         Element target = standardOwner ? repository.element() : method;
         if (method.getAnnotation(RestExclude.class) != null || repository.exposure() == RestExposure.NONE) {
             return;
         }
         if (classified.unsupported() != null) {
             if (explicit) {
-                diagnostics.error(method, "@Path cannot expose " + method.getSimpleName() + ": "
+                diagnostics.error(method, routeName(method) + " cannot expose " + method.getSimpleName() + ": "
                         + classified.unsupported());
             } else if (repository.exposure() == RestExposure.ALL) {
                 report(standardOwner, target, "Not exposed over REST: " + method.getSimpleName() + " - "
@@ -173,7 +174,7 @@ final class EndpointFactory {
         }
         if (repository.excluded().contains(classified.operation())) {
             if (explicit) {
-                diagnostics.error(method, "@Path on " + method.getSimpleName() + " contradicts "
+                diagnostics.error(method, routeName(method) + " on " + method.getSimpleName() + " contradicts "
                         + "@RestRepository(exclude = " + classified.operation() + ").");
             }
             return;
@@ -188,14 +189,30 @@ final class EndpointFactory {
         }
         UriTemplate declared = null;
         if (explicit) {
-            declared = UriTemplate.of(Annotations.rawStringValue(method, PATH).orElse(""));
+            declared = UriTemplate.of(declaredRoute(method));
             if (declared.problem() != null) {
-                diagnostics.error(method, "The @Path of " + method.getSimpleName() + " is not a valid URI template: "
+                diagnostics.error(method, "The " + routeName(method) + " of " + method.getSimpleName() + " is not a valid URI template: "
                         + declared.problem() + ".");
                 return;
             }
         }
         generate(method, classified, declared, standardOwner);
+    }
+
+    /** The route annotation that wins, for diagnostics. */
+    private static String routeName(ExecutableElement method) {
+        return Annotations.has(method, REST_PATH) ? "@RestPath" : "@Path";
+    }
+
+    private static boolean routeDeclared(ExecutableElement method) {
+        return Annotations.has(method, REST_PATH) || Annotations.has(method, PATH);
+    }
+
+    /** The raw route of {@code @RestPath}, which wins even when empty, else of {@code jakarta.ws.rs.Path}. */
+    private static String declaredRoute(ExecutableElement method) {
+        return Annotations.has(method, REST_PATH)
+                ? Annotations.rawStringValue(method, REST_PATH).orElse("")
+                : Annotations.rawStringValue(method, PATH).orElse("");
     }
 
     private void report(boolean standardOwner, Element target, String message) {
@@ -516,7 +533,7 @@ final class EndpointFactory {
         String name = method.getSimpleName().toString();
         String override = declared == null ? null : declared.path();
         if (declared != null && !declared.variables().isEmpty() && bodyOperation(classified.kind())) {
-            diagnostics.error(method, "The @Path of " + name + " must not declare path variables, because the "
+            diagnostics.error(method, "The " + routeName(method) + " of " + name + " must not declare path variables, because the "
                     + "operation receives the entity in the request body.");
             return;
         }
@@ -585,7 +602,7 @@ final class EndpointFactory {
         List<String> expected = UriTemplate.of(spec.path).variables();
         List<String> actual = UriTemplate.of(override).variables();
         if (expected.size() != actual.size()) {
-            diagnostics.error(method, "The @Path(\"" + override + "\") of " + method.getSimpleName()
+            diagnostics.error(method, "The " + routeName(method) + "(\"" + override + "\") of " + method.getSimpleName()
                     + (expected.isEmpty() ? " must not declare path variables"
                     : " must declare exactly " + expected.size() + " path variable") + ".");
             return false;
@@ -894,7 +911,7 @@ final class EndpointFactory {
     }
 
     private Spec unsupportedSignature(ExecutableElement method, String reason) {
-        boolean explicit = Annotations.has(method, PATH);
+        boolean explicit = routeDeclared(method);
         String message = "Not exposed over REST: " + method.getSimpleName() + " - " + reason + ".";
         if (explicit) {
             diagnostics.error(method, message);

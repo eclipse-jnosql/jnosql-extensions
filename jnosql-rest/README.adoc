@@ -28,7 +28,7 @@ public interface ProductRepository extends CrudRepository<Product, UUID> {
 ----
 
 The processor generates `ProductRepositoryResource` (`<RepositoryName>Resource`, same package) with `@Path`,
-`@RequestScoped`, final dependency fields, a package-private no-argument constructor that sets every dependency to
+`@ApplicationScoped`, final dependency fields, a package-private no-argument constructor that sets every dependency to
 `null`, and a public `@Inject` constructor.
 
 Add the API as a dependency and the processor (and, for DTO mode, MapStruct) to the compiler `annotationProcessorPaths`.
@@ -48,24 +48,24 @@ Adding `@RestRepository` is enough; use standard Jakarta REST annotations only t
 
 [cols="1,1,1,1"]
 |===
-|Policy |Ordinary method |Method with `@Path` |Method with `@RestExclude`
+|Policy |Ordinary method |Method with `@RestPath` |Method with `@RestExclude`
 
 |`ALL` (default) |Exposed |Exposed with the custom path |Excluded
 |`EXPLICIT` |Excluded |Exposed with the custom path |Excluded
 |`NONE` |Excluded |Excluded |Excluded
 |===
 
-* `@Path("")` (or `@Path("/")`) explicitly exposes the collection root, also under `EXPLICIT`.
-* `@RestExclude` always wins; `@Path` never bypasses it, and `NONE` ignores `@Path`.
+* `@RestPath("")` (or `@RestPath("/")`) explicitly exposes the collection root, also under `EXPLICIT`.
+* `@RestExclude` always wins; `@RestPath` never bypasses it, and `NONE` ignores `@RestPath`.
 * Mutating declared methods (`deleteBy*`, `@Delete` without an entity, `@Query` DELETE/UPDATE) are published
-only with a method-level `@Path`, even under `ALL`.
-* `@RestRepository(exclude = ...)` removes operation categories. A `@Path` on a method of an excluded category is a
+only with a method-level `@RestPath`, even under `ALL`.
+* `@RestRepository(exclude = ...)` removes operation categories. A `@RestPath` on a method of an excluded category is a
 compile error.
 
 == Routing
 
-Precedence: explicit `@Path`, then a recognized canonical operation, then `GET|POST /<methodName>`.
-A declared `@Path` replaces the route entirely: the method name is never appended.
+Precedence: explicit `@RestPath`, then a recognized canonical operation, then `GET|POST /<methodName>`.
+A declared `@RestPath` replaces the route entirely: the method name is never appended.
 
 [source,java]
 ----
@@ -80,11 +80,11 @@ public interface ProductRepository extends BasicRepository<Product, UUID> {
     List<Product> find(String category, BigDecimal price);       // GET /products/find?category=books&price=100
 
     @Find
-    @Path("/by-category")
+    @RestPath("/by-category")
     List<Product> findByName(String name);                       // GET /products/by-category?name=...
 
     @Find
-    @Path("/{category}")
+    @RestPath("/{category}")
     List<Product> find(String category, BigDecimal price);       // GET /products/books?price=100
 }
 ----
@@ -126,6 +126,41 @@ path, path variables on body operations, and routes with the same HTTP method an
 (`/{id}` and `/{category}` collide; routes differing only by query parameters or overloads collide too). Different HTTP
 methods on one route are valid.
 
+=== `@RestPath` and `@Path`
+
+`@RestPath` (`org.eclipse.jnosql.rest`) is the recommended way to route a repository method. Jakarta REST
+`jakarta.ws.rs.Path` on a repository method is equally supported. Both annotations:
+
+* override the generated endpoint path, and the method name is never appended;
+* map the empty value to the collection root;
+* qualify the method for `RestExposure.EXPLICIT`;
+* produce identical generated resources, which always use the standard `jakarta.ws.rs.Path`.
+
+When both are present, `@RestPath` takes precedence, even when its value is empty. This is not an error and not a
+warning.
+
+[source,java]
+----
+@RestPath("/details/{id}") @Path("/{id}")  Optional<Beer> findById(int id);   // GET /beers/details/{id}
+@RestPath("")              @Path("/findAll") Page<Beer> findAll(PageRequest r); // GET /beers
+@RestPath("/x")            @Path("/x")       List<Beer> findByName(String n);   // GET /beers/x
+----
+
+=== Jakarta REST `@Path` Compatibility and Resource Discovery
+
+Some Jakarta REST implementations, including Jersey on GlassFish, may interpret a method-level
+`jakarta.ws.rs.Path` on a repository interface as a subresource locator. If several repository methods share a path
+and carry no Jakarta REST HTTP method annotation, resource discovery can fail with a `ModelValidationException` even
+though the generated resource is correct.
+
+`@RestPath` avoids this: it gives the annotation processor the routing metadata without being a Jakarta REST runtime
+annotation. Use it in new repository code. Existing code that keeps `jakarta.ws.rs.Path` can register the generated
+resources explicitly through `Application.getClasses()` as a workaround.
+
+Precedence is applied by the processor only. A repository method that carries both annotations still has
+`jakarta.ws.rs.Path` on the compiled interface, so using both preserves the limitation. `jakarta.ws.rs.Path` is not
+deprecated.
+
 == Migration
 
 `@RestExpose` was removed (source-incompatible; no deprecation).
@@ -133,9 +168,9 @@ methods on one route are valid.
 [cols="1,1"]
 |===
 |Before |After
-|`@RestExpose(path = "/x")` |`@Path("/x")`
-|bare `@RestExpose` on an ordinary method |nothing under `ALL`; `@Path("/x")` under `EXPLICIT`
-|bare `@RestExpose` on a mutating query |`@Path("/purge")`
+|`@RestExpose(path = "/x")` |`@RestPath("/x")`
+|bare `@RestExpose` on an ordinary method |nothing under `ALL`; `@RestPath("/x")` under `EXPLICIT`
+|bare `@RestExpose` on a mutating query |`@RestPath("/purge")`
 |`POST /insert`, `PUT` update |`POST /`, `PUT /`
 |`GET /findById?id=1`-style inherited lookups |`GET /{id}`
 |===
@@ -307,7 +342,7 @@ otherwise (`afterCursor` for next, `beforeCursor` for previous). Cursor response
 * *Ordering is mandatory and checked at compile time.* A cursor needs a total order, so the method must declare
 `@OrderBy` attributes (or `OrderBy` in the method name, or `ORDER BY` in a `@Query`) that include the entity identifier,
 the only attribute the processor can prove unique. Without it the method is skipped with a warning, or fails the build
-when it carries `@Path`.
+when it carries `@RestPath`.
 * Treat `cursor` as opaque. It is `v1;N|P;<query hash>;<typed keys>` encoded as Base64URL (no padding, at most 1024
 characters and 8 keys). Key types: `String`, the integer and floating point types, `Boolean`, `BigDecimal`,
 `BigInteger`, `UUID` and the `java.time` `LocalDate`, `LocalDateTime`, `LocalTime`, `Instant`; other key types fail
@@ -346,7 +381,7 @@ GET /products?offset=0&size=20&sort=name:asc,price:desc
 second root route and nothing is paginated or sorted in memory. A repository without a paginated `findAll` gets no
 collection root.
 * A custom `findAll` that does not override a standard operation follows the ordinary custom-method conventions:
-`@Find List<Product> findAll();` is served as `GET /products/findAll`, and `@Find @Path("/all")` moves it to
+`@Find List<Product> findAll();` is served as `GET /products/findAll`, and `@Find @RestPath("/all")` moves it to
 `GET /products/all`. JNoSQL also resolves an unannotated `findAll()` by name, so it is exposed the same way; prefer
 `@Find`, which is the portable Jakarta Data declaration. It is the developer's own unbounded query, and it never
 replaces the collection root.
@@ -454,10 +489,20 @@ endpoint. Routing, parameters, DTOs and delegation are unchanged.
   enforced depends on the security capabilities and configuration of the target Jakarta EE runtime.
 * The annotations do not provide record-level or tenant-level authorization.
 
+== Resource scope
+
+Generated resources are `@ApplicationScoped`: CDI creates one shared contextual instance for the application, and
+every request uses it. They are stateless by design. Dependencies (the repository and, in DTO mode, the mapper) are
+final fields injected through the constructor, and request data lives only in method parameters and local variables.
+Never add request-specific instance fields to code that extends or replaces a generated resource, since concurrent
+requests share the instance. The generated resource adds no synchronization. Request-scoped collaborators are reached
+through CDI contextual proxies, so they keep resolving per request. Repository and mapper scopes are unchanged. No
+performance claim is made for this scope.
+
 == CDI, CDI Lite and discovery
 
 Constructor injection only. The package-private constructor exists for proxying; it is deliberately not public. A
-Jakarta REST runtime that requires a public no-argument constructor for `@RequestScoped` resources is a known
+Jakarta REST runtime that requires a public no-argument constructor for proxied resources is a known
 limitation. CDI discovery does not by itself register resources: Jakarta REST runtimes need either an
 `Application` subclass (scanning) or `@ApplicationPath` plus bean-discovery of the generated package.
 
