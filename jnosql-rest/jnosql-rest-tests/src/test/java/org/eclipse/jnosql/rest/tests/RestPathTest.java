@@ -275,6 +275,21 @@ class RestPathTest {
             assertThat(result.success()).isFalse();
             assertThat(result.errors()).anyMatch(error -> error.contains("not a valid URI template"));
         }
+
+        @Test
+        @DisplayName("Should name the selected annotation in the invalid template diagnostic")
+        void shouldNameSelectedAnnotation(@TempDir Path directory) {
+            var restPath = all(directory.resolve("a"), "@Find @RestPath(\"/{name\") @jakarta.ws.rs.Path(\"/ok\") "
+                    + "List<Item> findByName(String name);").compile();
+            var jakarta = all(directory.resolve("b"), "@Find @RestPath(\"/ok\") @jakarta.ws.rs.Path(\"/{name\") "
+                    + "List<Item> findByName(String name);").compile();
+            var only = all(directory.resolve("c"), "@Find @jakarta.ws.rs.Path(\"/{name\") "
+                    + "List<Item> findByName(String name);").compile();
+
+            assertThat(restPath.errors()).anyMatch(error -> error.contains("The @RestPath of findByName"));
+            assertThat(jakarta.errors()).isEmpty();
+            assertThat(only.errors()).anyMatch(error -> error.contains("The @Path of findByName"));
+        }
     }
 
     @Nested
