@@ -164,7 +164,7 @@ final class EndpointFactory {
         }
         if (classified.unsupported() != null) {
             if (explicit) {
-                diagnostics.error(method, "@Path cannot expose " + method.getSimpleName() + ": "
+                diagnostics.error(method, routeName(method) + " cannot expose " + method.getSimpleName() + ": "
                         + classified.unsupported());
             } else if (repository.exposure() == RestExposure.ALL) {
                 report(standardOwner, target, "Not exposed over REST: " + method.getSimpleName() + " - "
@@ -174,7 +174,7 @@ final class EndpointFactory {
         }
         if (repository.excluded().contains(classified.operation())) {
             if (explicit) {
-                diagnostics.error(method, "@Path on " + method.getSimpleName() + " contradicts "
+                diagnostics.error(method, routeName(method) + " on " + method.getSimpleName() + " contradicts "
                         + "@RestRepository(exclude = " + classified.operation() + ").");
             }
             return;
@@ -191,12 +191,17 @@ final class EndpointFactory {
         if (explicit) {
             declared = UriTemplate.of(declaredRoute(method));
             if (declared.problem() != null) {
-                diagnostics.error(method, "The @Path of " + method.getSimpleName() + " is not a valid URI template: "
+                diagnostics.error(method, "The " + routeName(method) + " of " + method.getSimpleName() + " is not a valid URI template: "
                         + declared.problem() + ".");
                 return;
             }
         }
         generate(method, classified, declared, standardOwner);
+    }
+
+    /** The route annotation that wins, for diagnostics. */
+    private static String routeName(ExecutableElement method) {
+        return Annotations.has(method, REST_PATH) ? "@RestPath" : "@Path";
     }
 
     private static boolean routeDeclared(ExecutableElement method) {
@@ -528,7 +533,7 @@ final class EndpointFactory {
         String name = method.getSimpleName().toString();
         String override = declared == null ? null : declared.path();
         if (declared != null && !declared.variables().isEmpty() && bodyOperation(classified.kind())) {
-            diagnostics.error(method, "The @Path of " + name + " must not declare path variables, because the "
+            diagnostics.error(method, "The " + routeName(method) + " of " + name + " must not declare path variables, because the "
                     + "operation receives the entity in the request body.");
             return;
         }
@@ -597,7 +602,7 @@ final class EndpointFactory {
         List<String> expected = UriTemplate.of(spec.path).variables();
         List<String> actual = UriTemplate.of(override).variables();
         if (expected.size() != actual.size()) {
-            diagnostics.error(method, "The @Path(\"" + override + "\") of " + method.getSimpleName()
+            diagnostics.error(method, "The " + routeName(method) + "(\"" + override + "\") of " + method.getSimpleName()
                     + (expected.isEmpty() ? " must not declare path variables"
                     : " must declare exactly " + expected.size() + " path variable") + ".");
             return false;
