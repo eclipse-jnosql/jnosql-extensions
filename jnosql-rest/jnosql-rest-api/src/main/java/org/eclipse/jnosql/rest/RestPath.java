@@ -37,6 +37,7 @@ import java.lang.annotation.Target;
  * annotation stays on the compiled repository interface, so using both does not avoid its runtime discovery.</p>
  *
  * <pre>{@code
+ * @Repository
  * @RestRepository(path = "/beers", exposure = RestExposure.EXPLICIT)
  * public interface BeerRepository {
  *
