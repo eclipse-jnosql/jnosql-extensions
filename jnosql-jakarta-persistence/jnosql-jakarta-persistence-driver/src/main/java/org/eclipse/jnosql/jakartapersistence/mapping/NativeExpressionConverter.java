@@ -18,10 +18,14 @@ package org.eclipse.jnosql.jakartapersistence.mapping;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.function.ArgumentType;
 import org.eclipse.jnosql.communication.function.FunctionArgument;
+import org.eclipse.jnosql.communication.function.FunctionSignature;
 import org.eclipse.jnosql.communication.function.NativeFunction;
+import org.eclipse.jnosql.communication.function.ScalarOperation;
 import org.eclipse.jnosql.communication.function.StandardFunction;
 import org.eclipse.jnosql.communication.semistructured.CriteriaOperand;
 
@@ -51,14 +55,37 @@ final class NativeExpressionConverter {
         } else if (operand instanceof CriteriaOperand.Function function) {
             return function(function.function(), cb, root);
         }
-        return cb.literal(((CriteriaOperand.Constant) operand).value().get());
+        Object value = ((CriteriaOperand.Constant) operand).value().get();
+        Expression<?> expression = expressionOf(value, cb, root);
+        return expression != null ? expression : cb.literal(value);
+    }
+
+    /**
+     * Converts a comparison value that is not a plain literal: a {@link ReferenceToken} becomes the referenced
+     * attribute path and a {@link NativeFunction} its Criteria expression.
+     *
+     * @return the expression, or {@code null} when the value is an ordinary value
+     */
+    Expression<?> expressionOf(Object value, CriteriaBuilder cb, Root<?> root) {
+        if (value instanceof ReferenceToken token) {
+            return attribute(token.value(), root);
+        }
+        if (value instanceof NativeFunction function) {
+            return function(function, cb, root);
+        }
+        return null;
     }
 
     Expression<?> function(NativeFunction function, CriteriaBuilder cb, Root<?> root) {
-        StandardFunction standard = StandardFunction.find(function.name()).orElseThrow(() ->
-                new UnsupportedOperationException("The native function " + function.name()
-                        + " is not supported by the Jakarta Persistence extension"));
-        List<FunctionArgument> arguments = function.arguments();
+        var standard = StandardFunction.find(function.name());
+        if (standard.isEmpty()) {
+            return scalar(function, cb, root);
+        }
+        return standard(standard.get(), function.arguments(), cb, root);
+    }
+
+    private Expression<?> standard(StandardFunction standard, List<FunctionArgument> arguments,
+                                   CriteriaBuilder cb, Root<?> root) {
         return switch (standard) {
             case ABS -> cb.abs((Expression<Number>) argument(standard, arguments, 0, cb, root));
             case LENGTH -> cb.length(text(standard, arguments, 0, cb, root));
@@ -67,6 +94,70 @@ final class NativeExpressionConverter {
             case LEFT -> left(standard, arguments, cb, root);
             case RIGHT -> right(standard, arguments, cb, root);
         };
+    }
+
+    private Expression<?> scalar(NativeFunction function, CriteriaBuilder cb, Root<?> root) {
+        ScalarOperation operation = ScalarOperation.find(function.name()).orElseThrow(() ->
+                new UnsupportedOperationException("The native function " + function.name()
+                        + " is not supported by the Jakarta Persistence extension"));
+        List<FunctionArgument> arguments = function.arguments();
+        return switch (operation) {
+            case ADD -> cb.sum(number(operation, arguments, 0, cb, root), number(operation, arguments, 1, cb, root));
+            case SUBTRACT -> cb.diff(number(operation, arguments, 0, cb, root),
+                    number(operation, arguments, 1, cb, root));
+            case MULTIPLY -> cb.prod(number(operation, arguments, 0, cb, root),
+                    number(operation, arguments, 1, cb, root));
+            case DIVIDE -> cb.quot(number(operation, arguments, 0, cb, root),
+                    number(operation, arguments, 1, cb, root));
+            case NEGATE -> cb.neg(number(operation, arguments, 0, cb, root));
+            // the operand is validated as numeric and returned unchanged
+            case POSITIVE -> number(operation, arguments, 0, cb, root);
+            case CONCAT -> cb.concat(text(operation, arguments, 0, cb, root), text(operation, arguments, 1, cb, root));
+            case LIKE -> like(operation, arguments, cb, root);
+        };
+    }
+
+    private Expression<Number> number(FunctionSignature function, List<FunctionArgument> arguments, int index,
+                                      CriteriaBuilder cb, Root<?> root) {
+        return (Expression<Number>) argument(function, arguments, index, cb, root);
+    }
+
+    /*
+     * value LIKE pattern ESCAPE escape. The escape is a single character that is not a wildcard. It is
+     * translated with the CriteriaBuilder overloads that carry the escape, so the database matches the pattern.
+     */
+    private Predicate like(ScalarOperation function, List<FunctionArgument> arguments,
+                           CriteriaBuilder cb, Root<?> root) {
+        Expression<String> value = text(function, arguments, 0, cb, root);
+        Expression<String> pattern = text(function, arguments, 1, cb, root);
+        FunctionArgument escape = arguments.get(2);
+        if (!isEvaluable(escape)) {
+            throw new UnsupportedOperationException("The LIKE escape must not depend on stored attributes");
+        }
+        Object character = evaluated(escape, function, 2);
+        if (character == null) {
+            return cb.like(value, pattern, cb.nullLiteral(Character.class));
+        }
+        if (!ArgumentType.STRING.accepts(character)) {
+            throw new IllegalArgumentException("Invalid argument type for " + function.name()
+                    + " at position 3: expected " + ArgumentType.STRING + " but found "
+                    + character.getClass().getName());
+        }
+        return cb.like(value, pattern, escapeCharacter((String) character));
+    }
+
+    private static char escapeCharacter(String escape) {
+        if (escape.codePointCount(0, escape.length()) != 1) {
+            throw new IllegalArgumentException("The LIKE escape must be a single character but was '" + escape + "'");
+        }
+        if ("_".equals(escape) || "%".equals(escape)) {
+            throw new IllegalArgumentException("The LIKE escape must not be a wildcard: '" + escape + "'");
+        }
+        if (escape.length() != 1) {
+            throw new UnsupportedOperationException("The LIKE escape '" + escape
+                    + "' is a supplementary character, which Jakarta Persistence cannot represent");
+        }
+        return escape.charAt(0);
     }
 
     private Expression<String> left(StandardFunction function, List<FunctionArgument> arguments,
@@ -97,7 +188,7 @@ final class NativeExpressionConverter {
         return cb.substring(text, bounded);
     }
 
-    private Expression<String> text(StandardFunction function, List<FunctionArgument> arguments, int index,
+    private Expression<String> text(FunctionSignature function, List<FunctionArgument> arguments, int index,
                                     CriteriaBuilder cb, Root<?> root) {
         return (Expression<String>) argument(function, arguments, index, cb, root);
     }
@@ -119,7 +210,7 @@ final class NativeExpressionConverter {
         return expression.cast(Integer.class);
     }
 
-    private Expression<?> argument(StandardFunction function, List<FunctionArgument> arguments, int index,
+    private Expression<?> argument(FunctionSignature function, List<FunctionArgument> arguments, int index,
                                    CriteriaBuilder cb, Root<?> root) {
         ArgumentType type = function.parameters().get(index);
         FunctionArgument argument = arguments.get(index);
@@ -142,7 +233,7 @@ final class NativeExpressionConverter {
         return path;
     }
 
-    private Expression<?> literal(StandardFunction function, int index, ArgumentType type, Object value,
+    private Expression<?> literal(FunctionSignature function, int index, ArgumentType type, Object value,
                                   CriteriaBuilder cb) {
         if (value == null) {
             Class<?> nullType = switch (type) {
@@ -164,7 +255,7 @@ final class NativeExpressionConverter {
                 && !(argument instanceof FunctionArgument.NativeArgument);
     }
 
-    private static Object evaluated(FunctionArgument argument, StandardFunction function, int index) {
+    private static Object evaluated(FunctionArgument argument, FunctionSignature function, int index) {
         if (argument instanceof FunctionArgument.Literal literal) {
             return literal.value();
         } else if (argument instanceof FunctionArgument.ValueArgument value) {
@@ -207,7 +298,7 @@ final class NativeExpressionConverter {
                 + (index + 1) + ": the length must not be negative but was " + value);
     }
 
-    private static void requireType(StandardFunction function, int index, ArgumentType type, Expression<?> attribute) {
+    private static void requireType(FunctionSignature function, int index, ArgumentType type, Expression<?> attribute) {
         Class<?> javaType = boxed(attribute.getJavaType());
         boolean compatible = javaType != null && switch (type) {
             case STRING -> String.class.equals(javaType);

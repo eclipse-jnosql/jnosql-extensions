@@ -132,6 +132,9 @@ abstract class BaseQueryParser {
             if (criteria.isNative()) {
                 return NativePredicateParser.parse(criteria, ctx, ignoreCase);
             }
+            if (NativePredicateParser.isAttributeComparison(criteria)) {
+                return NativePredicateParser.parseAttributeComparison(criteria, ctx, ignoreCase);
+            }
             return switch (criteria.condition()) {
                 case NOT ->
                     ctx.builder().not(parseCriteria(criteria.element(), ctx));
