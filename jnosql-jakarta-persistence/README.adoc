@@ -79,3 +79,28 @@ String queries are not changed: the provider interprets them and parameters are 
 There is no structured update on this branch, so `UPDATE` is only available as a string query.
 `LENGTH` follows the database semantics (UTF-16 code units on Derby), whereas core evaluates `LENGTH` of constants
 in code points. Provider and database dependent behavior was verified only with EclipseLink 5.0.0-B09 and Derby.
+
+=== Jakarta Query scalar operations
+
+Structured queries (Criteria) also translate the scalar operations of JNoSQL core into Criteria expressions:
+
+* Attribute comparisons such as `stock < minimumStock` or `firstName = lastName`, including inside `AND`, `OR`, `NOT`,
+  `IN` and `BETWEEN` lists. A reference is never treated as a string literal.
+* Arithmetic `+`, `-`, `*`, `/` (`sum`, `diff`, `prod`, `quot`), unary `-` (`neg`) and unary `+`
+  (validated numeric identity), nested and on either side of a comparison.
+* Concatenation `||` (`concat`). A `null` operand makes the result `null`, so the row does not match.
+* `LIKE ... ESCAPE` and `NOT LIKE ... ESCAPE` through the escape-aware `CriteriaBuilder.like`. The escape must be a
+  single character that is not a wildcard, otherwise an `IllegalArgumentException` is raised. `IGNORE_CASE` is
+  not supported with `ESCAPE`. A `null` pattern in an ordinary `LIKE` is bound as `null`, not as the text `null`.
+
+Unsupported operations raise an `UnsupportedOperationException` before the query is executed.
+Division follows the database: integer operands use integer division and a zero divisor is a database error.
+
+String queries (JPQL) are executed by the provider. Attribute comparisons, arithmetic, `CONCAT`/`UPPER`,
+`LIKE ... ESCAPE`, parameters inside expressions and rebinding were verified there. `UPDATE` is only available as
+a string query, so calculated assignments such as `SET r.stock = r.stock - 1`, `SET r.stock = r.minimumStock`,
+`SET r.name = UPPER(r.name)` and `SET r.fullName = CONCAT(...)` are validated by the provider; the driver neither
+parses nor rewrites them. With several assignments, EclipseLink on Derby evaluates every right-hand side against the
+row as it was before the update (`SET stock = stock - 1, previousStock = stock` stores the old stock); this is
+provider and database behavior and not portable. JPQL uses `CONCAT` instead of `||`. Verified only with
+EclipseLink 5.0.0-B09 and Derby 10.15.2.0.
