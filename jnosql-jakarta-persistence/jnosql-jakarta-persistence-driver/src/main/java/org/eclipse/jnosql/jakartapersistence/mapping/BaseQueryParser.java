@@ -26,6 +26,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.metamodel.EntityType;
 import org.eclipse.jnosql.communication.ParamValue;
+import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.Value;
 import org.eclipse.jnosql.communication.semistructured.CriteriaCondition;
 import org.eclipse.jnosql.communication.semistructured.Element;
@@ -109,6 +110,26 @@ abstract class BaseQueryParser {
         return em.createQuery(queryString, entityClass);
     }
 
+    private static void requireNoAttributeReference(CriteriaCondition criteria) {
+        Object value = criteria.element().value().get();
+        boolean reference = value instanceof ReferenceToken
+                || (value instanceof Iterable<?> items && containsReference(items));
+        if (reference) {
+            throw new UnsupportedOperationException("JNoSQL criteria comparing attributes (" + criteria
+                    + ") are not supported by this query parser");
+        }
+    }
+
+    private static boolean containsReference(Iterable<?> items) {
+        for (Object item : items) {
+            Object resolved = item instanceof Value jnosqlValue ? jnosqlValue.get() : item;
+            if (resolved instanceof ReferenceToken) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     protected static <FROM> Predicate parseCriteria(Object value, QueryContext<FROM> ctx) {
         return parseCriteria(value, ctx, false);
     }
@@ -119,6 +140,7 @@ abstract class BaseQueryParser {
                 throw new UnsupportedOperationException("JNoSQL criteria with a native function operand ("
                         + criteria + ") are not supported by this query parser");
             }
+            requireNoAttributeReference(criteria);
             return switch (criteria.condition()) {
                 case NOT ->
                     ctx.builder().not(parseCriteria(criteria.element(), ctx));
