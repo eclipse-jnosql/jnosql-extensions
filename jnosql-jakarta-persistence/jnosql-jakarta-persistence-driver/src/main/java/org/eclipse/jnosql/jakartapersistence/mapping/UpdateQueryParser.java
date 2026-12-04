@@ -20,6 +20,8 @@ import jakarta.persistence.Query;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaUpdate;
 import jakarta.persistence.criteria.Root;
+import org.eclipse.jnosql.communication.ReferenceToken;
+import org.eclipse.jnosql.communication.function.NativeFunction;
 import org.eclipse.jnosql.communication.semistructured.CriteriaCondition;
 import org.eclipse.jnosql.communication.semistructured.Element;
 import org.eclipse.jnosql.communication.semistructured.UpdateQuery;
@@ -54,6 +56,12 @@ class UpdateQueryParser extends BaseUpdateQueryParser {
     }
 
     private <T> CriteriaUpdate<T> applySetsToUpdateCriteria(List<Element> sets, CriteriaUpdate<T> criteriaUpdate) {
+        for (Element setElement : sets) {
+            if (setElement.get() instanceof ReferenceToken || setElement.get() instanceof NativeFunction) {
+                throw new UnsupportedOperationException("The calculated assignment to " + setElement.name()
+                        + " is not supported by this query parser");
+            }
+        }
         for (Element setElement : sets) {
             criteriaUpdate = criteriaUpdate.set(setElement.name(), setElement.get());
         }

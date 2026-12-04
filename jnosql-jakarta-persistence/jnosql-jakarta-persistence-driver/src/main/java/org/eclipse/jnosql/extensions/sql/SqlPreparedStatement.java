@@ -21,6 +21,7 @@ import org.eclipse.jnosql.communication.semistructured.CommunicationPreparedStat
 import org.eclipse.jnosql.communication.semistructured.DeleteQuery;
 import org.eclipse.jnosql.communication.semistructured.SelectQuery;
 import org.eclipse.jnosql.communication.semistructured.UpdateQuery;
+import org.eclipse.jnosql.communication.semistructured.UpdateQueryParams;
 import org.eclipse.jnosql.mapping.PreparedStatement;
 
 import java.util.HashMap;
@@ -124,11 +125,18 @@ public final class SqlPreparedStatement implements PreparedStatement {
      */
     @SuppressWarnings("unchecked")
     private <Q> Q fresh(Q query) {
-        Params current = new Params();
-        Q rebuilt = (Q) rebuild.apply(current);
+        Params initial = new Params();
+        Object built = rebuild.apply(initial);
+        Q rebuilt = (Q) built;
+        Params current = initial;
+        if (built instanceof UpdateQueryParams parsed) {
+            current = parsed.params();
+            rebuilt = (Q) parsed.updateQuery();
+        }
+        Params target = current;
         bound.entrySet().stream()
                 .sorted(java.util.Comparator.comparingInt(entry -> entry.getKey().length()))
-                .forEach(entry -> current.bind(entry.getKey(), entry.getValue()));
+                .forEach(entry -> target.bind(entry.getKey(), entry.getValue()));
         return rebuilt;
     }
 

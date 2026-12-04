@@ -21,6 +21,7 @@
     <class>ee.omnifish.jnosql.jakartapersistence.Person</class>
     <class>org.eclipse.jnosql.extensions.sql.model.Computer</class>
     <class>org.eclipse.jnosql.extensions.sql.model.Account</class>
+    <class>org.eclipse.jnosql.extensions.sql.model.ScalarItem</class>
     <exclude-unlisted-classes>true</exclude-unlisted-classes>
     <properties>
       <!-- Common properties -->

@@ -78,3 +78,22 @@ Each execution of a prepared statement rebuilds the query from the currently bou
 Anything that cannot be translated (unknown function, attribute of the wrong type, unsupported predicate such as `CONTAINS` on a function) throws `UnsupportedOperationException` before the query is executed. The `org.eclipse.jnosql.jakartapersistence` query parsers reject native functions explicitly.
 
 Verified with EclipseLink 5.0.0-B09 on Apache Derby 10.15.2.0 only; other providers and databases are not verified. Semantics depend on the database: `LENGTH`, `LEFT` and `RIGHT` follow the database's character semantics (core counts code points), and `LOWER`/`UPPER` follow its collation and locale rules, so results for accented or supplementary characters may differ from JNoSQL core. On Derby, `LENGTH` of a supplementary character (e.g. an emoji) counts two UTF-16 code units, whereas core counts one code point (verified by the integration tests).
+
+== Jakarta Query scalar operations
+
+Following https://github.com/eclipse-jnosql/jnosql/pull/843[jnosql#843], the same Criteria translation (`NativeExpressionConverter`, `PredicateConverter`, `UpdateQueryConverter`) supports:
+
+* *Attribute-to-attribute comparisons* (`stock < minimumStock`, `firstName = lastName`): a `ReferenceToken` value is resolved with the `PathResolver` and compared with expression-to-expression `CriteriaBuilder` methods; it is never treated as a literal string.
+* *Arithmetic* `+`, `-`, `*`, `/`, unary `-` and `+` (`CriteriaBuilder.sum`, `diff`, `prod`, `quot`, `neg`, and a numeric-validated identity), *concatenation* `||` (`CriteriaBuilder.concat`), freely nested with `ABS`, `LENGTH`, `LOWER`, `UPPER`, `LEFT` and `RIGHT`.
+* *`LIKE ... ESCAPE` and `NOT LIKE ... ESCAPE`* (`CriteriaBuilder.like(value, pattern, escapeChar)`). The escape must be a single non-wildcard character that does not depend on stored attributes.
+* *Calculated `UPDATE` assignments* (`SET stock = stock - 1`, `SET stock = minimumStock`, `SET name = UPPER(name)`, `SET fullName = firstName || ' ' || lastName`). Ordinary and independently evaluated values (`SET stock = :quantity + 10`, `LOCAL DATETIME`) keep using `CriteriaUpdate.set(path, value)`; attribute references and native expressions use `CriteriaUpdate.set(path, expression)`, so a single bulk `UPDATE` is executed by the database.
+
+Assignments are parsed by the `UpdateQueryParser` of JNoSQL core and every assignment is translated and validated before `executeUpdate`. These combinations throw `UnsupportedOperationException` and nothing is executed:
+
+* an assignment that references another attribute assigned by the same statement (`SET stock = stock - 1, previousStock = stock`), because SQL databases disagree on whether it sees the value before or after the update; referencing the assigned attribute itself is allowed;
+* a text expression assigned to a numeric attribute or vice versa, and a boolean expression as a value;
+* unknown operations, a non-constant or multi-character `LIKE` escape, and `IN`/`BETWEEN` lists mixing stored attributes with `null`.
+
+The `org.eclipse.jnosql.jakartapersistence` parsers reject attribute comparisons and calculated assignments explicitly.
+
+Semantics are those of the database: integer division follows the database's typing (verified: `5 / 3 = 1` on Derby), decimal division keeps the database's scale, `NULL` operands propagate, and division by zero or overflow raises a database error wrapped in a persistence exception instead of the `ArithmeticException` of JNoSQL core. Verified with EclipseLink 5.0.0-B09 on Apache Derby 10.15.2.0 only; other providers and databases are not verified.
