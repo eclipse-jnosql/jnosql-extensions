@@ -12,6 +12,7 @@
  *  Contributors:
  *
  *  Ondro Mihalyi
+ *  Renat R. Safiullin
  */
 package org.eclipse.jnosql.jakartapersistence.mapping;
 
@@ -61,7 +62,12 @@ public class EnsureTransactionInterceptor implements MethodInterceptor {
         }
         try {
             final boolean transactionWillBeCreated = !entityManager.isJoinedToTransaction();
-            return runInGlobalTransaction.execute(() -> runInNewOrExistingTransaction(entityManager, context, transactionWillBeCreated));
+            // Also preload when the container's @Transactional interceptor is known to create a transaction
+            // scoped exactly to this repository method - see MethodScopedTransactionToken and
+            // TransactionalTokenProxy. That is the same situation as transactionWillBeCreated: no transaction
+            // outlives the method, so a lazily loaded Page would hit a closed EntityManager when read later.
+            final boolean preloadPages = transactionWillBeCreated || MethodScopedTransactionToken.isMethodScopedTransaction();
+            return runInGlobalTransaction.execute(() -> runInNewOrExistingTransaction(entityManager, context, preloadPages));
         } finally {
             active.remove(entityManager);
             if (active.isEmpty()) {
@@ -70,18 +76,18 @@ public class EnsureTransactionInterceptor implements MethodInterceptor {
         }
     }
 
-    private Object runInNewOrExistingTransaction(EntityManager entityManager, InvocationContext context, boolean transactionWillBeCreated) throws Exception {
+    private Object runInNewOrExistingTransaction(EntityManager entityManager, InvocationContext context, boolean preloadPages) throws Exception {
         try {
             boolean inTransaction = entityManager.isJoinedToTransaction();
             if (inTransaction) {
                 final Object result = context.proceed();
-                return fetchIfNeeded(result, transactionWillBeCreated);
+                return fetchIfNeeded(result, preloadPages);
             } else {
                 EntityTransaction transaction = entityManager.getTransaction();
                 transaction.begin();
                 try {
                     Object result = context.proceed();
-                    result = fetchIfNeeded(result, transactionWillBeCreated);
+                    result = fetchIfNeeded(result, preloadPages);
                     transaction.commit();
                     return result;
                 } catch (Exception e) {
@@ -96,8 +102,8 @@ public class EnsureTransactionInterceptor implements MethodInterceptor {
         }
     }
 
-    private Object fetchIfNeeded(Object result, boolean transactionWillBeCreated) {
-        if (transactionWillBeCreated && result instanceof Page page) {
+    private Object fetchIfNeeded(Object result, boolean preloadPages) {
+        if (preloadPages && result instanceof Page page) {
             page.hasContent();
             if (page.hasTotals()) {
                 page.totalElements();

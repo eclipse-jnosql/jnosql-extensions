@@ -21,7 +21,9 @@ import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.enterprise.inject.spi.CDI;
 import jakarta.enterprise.util.TypeLiteral;
 
+import org.eclipse.jnosql.jakartapersistence.mapping.repository.GlobalTransactionDetector;
 import org.eclipse.jnosql.jakartapersistence.mapping.repository.MethodInterceptorProxy;
+import org.eclipse.jnosql.jakartapersistence.mapping.repository.TransactionalTokenProxy;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
@@ -126,10 +128,13 @@ public class CdiUtil {
      * @param referenceType the reference type, from which to copy interceptor bindings
      * @param context the creational context for the bean
      * @param beanManager the CDI bean manager
+     * @param transactionDetector reports whether a global transaction is active, used to detect transactions
+     *         scoped to a single repository method; may be {@code null} to use the conservative default
      * @return an intercepted instance with interceptors applied
      */
     @SuppressWarnings("unchecked")
-    public static <T> T copyInterceptors(T interceptedInstance, Class<T> referenceType, CreationalContext<T> context, BeanManager beanManager) {
+    public static <T> T copyInterceptors(T interceptedInstance, Class<T> referenceType, CreationalContext<T> context,
+            BeanManager beanManager, GlobalTransactionDetector transactionDetector) {
         T result = interceptedInstance;
         Set<Annotation> classLevelBindings = CdiUtil.getAllInterceptorBindingsRecursively(beanManager, referenceType.getDeclaredAnnotations());
 
@@ -145,6 +150,10 @@ public class CdiUtil {
         if (hasMethodLevelInterceptorBindings(beanManager, referenceType)) {
             result = MethodInterceptorProxy.create(result, beanManager, context, referenceType);
         }
+
+        // The token proxy must be the outermost layer so that it observes the transaction state before the
+        // container's @Transactional interceptor, created above, begins or joins a transaction.
+        result = TransactionalTokenProxy.createIfTransactional(result, beanManager, referenceType, transactionDetector);
 
         return result;
     }
