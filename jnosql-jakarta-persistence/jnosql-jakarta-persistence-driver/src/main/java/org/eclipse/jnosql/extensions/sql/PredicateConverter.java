@@ -22,7 +22,9 @@ import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import org.eclipse.jnosql.communication.ReferenceToken;
 import org.eclipse.jnosql.communication.TypeReference;
+import org.eclipse.jnosql.communication.function.NativeFunction;
 import org.eclipse.jnosql.communication.Condition;
 import org.eclipse.jnosql.communication.Value;
 import org.eclipse.jnosql.communication.function.StandardFunction;
@@ -78,6 +80,10 @@ final class PredicateConverter {
         String property = element.name();
         Object rawValue = element.get();
 
+        if (rawValue instanceof ReferenceToken token) {
+            return referencePredicate(condition, property, token, criteriaBuilder, root, ignoreCase, entityManager);
+        }
+
         return switch (condition.condition()) {
 
             case EQUALS -> {
@@ -127,11 +133,19 @@ final class PredicateConverter {
 
             case IN -> {
                 Path<?> path = pathResolver.resolvePath(root, property, entityManager);
+                if (hasExpressionItems(rawValue)) {
+                    yield expressionItems(Condition.IN, path, rawValue, criteriaBuilder, root, ignoreCase,
+                            entityManager);
+                }
                 yield inPredicate(criteriaBuilder, path, rawValue, ignoreCase);
             }
 
             case BETWEEN -> {
                 Path<?> path = pathResolver.resolvePath(root, property, entityManager);
+                if (hasExpressionItems(rawValue)) {
+                    yield expressionItems(Condition.BETWEEN, path, rawValue, criteriaBuilder, root, ignoreCase,
+                            entityManager);
+                }
                 yield betweenPredicate(criteriaBuilder, path, rawValue, ignoreCase);
             }
 
@@ -153,13 +167,17 @@ final class PredicateConverter {
         CriteriaOperand leftOperand = condition.leftOperand();
         CriteriaOperand rightOperand = condition.rightOperand();
         Expression<?> left = expressionConverter.operand(leftOperand, cb, root, entityManager);
+        if (left instanceof Predicate likePredicate) {
+            return booleanFunction(condition, likePredicate, cb, ignoreCase);
+        }
         boolean caseInsensitive = ignoreCase && isStringExpression(left);
         if (caseInsensitive) {
             left = upper(cb, left, leftOperand);
         }
         Condition type = condition.condition();
 
-        if (rightOperand instanceof CriteriaOperand.Constant constant) {
+        if (rightOperand instanceof CriteriaOperand.Constant constant
+                && !(value(constant.value()) instanceof ReferenceToken)) {
             Object value = value(constant.value());
             return switch (type) {
                 case EQUALS -> value == null ? cb.isNull(left)
@@ -176,8 +194,13 @@ final class PredicateConverter {
                     requireString(type, left);
                     yield cb.like((Expression<String>) left, String.valueOf(caseInsensitive ? upper(value) : value));
                 }
-                case IN -> nativeIn(cb, left, value, caseInsensitive);
+                case IN -> hasExpressionItems(value)
+                        ? expressionItems(type, left, value, cb, root, caseInsensitive, entityManager)
+                        : nativeIn(cb, left, value, caseInsensitive);
                 case BETWEEN -> {
+                    if (hasExpressionItems(value)) {
+                        yield expressionItems(type, left, value, cb, root, caseInsensitive, entityManager);
+                    }
                     List<?> bounds = (List<?>) value;
                     yield cb.between((Expression<Comparable>) left,
                             comparable(type, caseInsensitive ? upper(value(bounds.get(0))) : value(bounds.get(0))),
@@ -191,7 +214,12 @@ final class PredicateConverter {
         if (caseInsensitive && isStringExpression(right)) {
             right = upper(cb, right, rightOperand);
         }
-        return switch (type) {
+        return compare(condition, cb, left, right);
+    }
+
+    private Predicate compare(CriteriaCondition condition, CriteriaBuilder cb, Expression<?> left,
+                              Expression<?> right) {
+        return switch (condition.condition()) {
             case EQUALS -> cb.equal(left, right);
             case GREATER_THAN -> cb.greaterThan((Expression<Comparable>) left, (Expression<Comparable>) right);
             case GREATER_EQUALS_THAN ->
@@ -199,8 +227,108 @@ final class PredicateConverter {
             case LESSER_THAN -> cb.lessThan((Expression<Comparable>) left, (Expression<Comparable>) right);
             case LESSER_EQUALS_THAN ->
                     cb.lessThanOrEqualTo((Expression<Comparable>) left, (Expression<Comparable>) right);
+            case LIKE -> {
+                requireString(condition.condition(), left);
+                requireString(condition.condition(), right);
+                yield cb.like((Expression<String>) left, (Expression<String>) right);
+            }
             default -> throw unsupported(condition);
         };
+    }
+
+    // an attribute compared with another stored attribute, such as stock < minimumStock
+    private Predicate referencePredicate(CriteriaCondition condition, String property, ReferenceToken token,
+                                         CriteriaBuilder cb, Root<?> root, boolean ignoreCase,
+                                         EntityManager entityManager) {
+        Expression<?> left = pathResolver.resolvePath(root, property, entityManager);
+        Expression<?> right = expressionConverter.expressionOf(token, cb, root, entityManager);
+        if (left == null) {
+            throw new UnsupportedOperationException("The attribute " + property + " cannot be compared with "
+                    + token.value());
+        }
+        if (ignoreCase && isStringExpression(left) && isStringExpression(right)) {
+            left = cb.upper((Expression<String>) left);
+            right = cb.upper((Expression<String>) right);
+        }
+        return compare(condition, cb, left, right);
+    }
+
+    /*
+     * The only boolean function is LIKE with ESCAPE. It is compared with true, and NOT LIKE reaches this method
+     * as a negated condition, so a comparison with false is the only other form accepted.
+     */
+    private Predicate booleanFunction(CriteriaCondition condition, Predicate function, CriteriaBuilder cb,
+                                      boolean ignoreCase) {
+        if (ignoreCase) {
+            throw new UnsupportedOperationException("IGNORE_CASE is not supported with LIKE ... ESCAPE: "
+                    + condition);
+        }
+        if (condition.condition() == Condition.EQUALS
+                && condition.rightOperand() instanceof CriteriaOperand.Constant constant) {
+            Object expected = value(constant.value());
+            if (Boolean.TRUE.equals(expected)) {
+                return function;
+            }
+            if (Boolean.FALSE.equals(expected)) {
+                return cb.not(function);
+            }
+        }
+        throw unsupported(condition);
+    }
+
+    private static boolean hasExpressionItems(Object rawValue) {
+        if (!(rawValue instanceof Iterable<?> items)) {
+            return false;
+        }
+        for (Object item : items) {
+            Object resolved = value(item);
+            if (resolved instanceof ReferenceToken || resolved instanceof NativeFunction
+                    || (resolved instanceof Iterable<?> && hasExpressionItems(resolved))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // IN and BETWEEN lists in which some items are stored attributes or native functions, such as IN (a, b + 1)
+    private Predicate expressionItems(Condition type, Expression<?> left, Object rawValue, CriteriaBuilder cb,
+                                      Root<?> root, boolean ignoreCase, EntityManager entityManager) {
+        boolean caseInsensitive = ignoreCase && isStringExpression(left);
+        Expression<?> subject = caseInsensitive ? cb.upper((Expression<String>) left) : left;
+        List<Expression<?>> items = new java.util.ArrayList<>();
+        collectItems(rawValue, items, cb, root, caseInsensitive, entityManager);
+        if (type == Condition.IN) {
+            CriteriaBuilder.In<Object> in = cb.in(subject);
+            items.forEach(item -> in.value((Expression<Object>) item));
+            return in;
+        }
+        if (items.size() != 2) {
+            throw new UnsupportedOperationException("BETWEEN requires exactly two bounds but found " + items.size());
+        }
+        return cb.between((Expression<Comparable>) subject, (Expression<Comparable>) items.get(0),
+                (Expression<Comparable>) items.get(1));
+    }
+
+    private void collectItems(Object rawValue, List<Expression<?>> items, CriteriaBuilder cb, Root<?> root,
+                              boolean caseInsensitive, EntityManager entityManager) {
+        for (Object item : (Iterable<?>) rawValue) {
+            Object resolved = value(item);
+            if (resolved instanceof Iterable<?>) {
+                collectItems(resolved, items, cb, root, caseInsensitive, entityManager);
+                continue;
+            }
+            Expression<?> expression = expressionConverter.expressionOf(resolved, cb, root, entityManager);
+            if (expression == null) {
+                if (resolved == null) {
+                    throw new UnsupportedOperationException("A null item is not supported in a list with "
+                            + "stored attributes or native functions");
+                }
+                expression = cb.literal(caseInsensitive ? upper(resolved) : resolved);
+            } else if (caseInsensitive && isStringExpression(expression)) {
+                expression = cb.upper((Expression<String>) expression);
+            }
+            items.add(expression);
+        }
     }
 
     private Predicate nativeIn(CriteriaBuilder cb, Expression<?> left, Object value, boolean caseInsensitive) {
