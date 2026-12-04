@@ -14,48 +14,28 @@
  */
 package org.eclipse.jnosql.extensions.sql;
 
-import org.eclipse.jnosql.communication.Params;
-import org.eclipse.jnosql.communication.query.UpdateItem;
 import org.eclipse.jnosql.communication.query.data.UpdateProvider;
 import org.eclipse.jnosql.communication.semistructured.CommunicationObserverParser;
-import org.eclipse.jnosql.communication.semistructured.Conditions;
-import org.eclipse.jnosql.communication.semistructured.CriteriaCondition;
-import org.eclipse.jnosql.communication.semistructured.DefaultUpdateQuery;
-import org.eclipse.jnosql.communication.semistructured.Element;
-import org.eclipse.jnosql.communication.semistructured.UpdateQuery;
-import org.eclipse.jnosql.communication.semistructured.Values;
+import org.eclipse.jnosql.communication.semistructured.UpdateQueryParams;
+import org.eclipse.jnosql.communication.semistructured.UpdateQueryParser;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/**
+ * Parses an update statement with the core {@link UpdateQueryParser}, which owns the assignment conversion:
+ * independent expressions are evaluated, while attribute references and native functions are kept as structured
+ * values for {@link UpdateQueryConverter} to translate to Criteria expressions.
+ */
 final class SqlUpdateQueryParser {
 
+    private final UpdateQueryParser parser = new UpdateQueryParser();
 
     SqlPreparedStatement prepare(String query, SqlTemplate template) {
-
-        Params params = Params.newParams();
-        var updateQuery = getQuery(query, params);
-        return SqlPreparedStatement.update(updateQuery, params, query, template, p -> getQuery(query, p));
+        var parsed = getQuery(query);
+        return SqlPreparedStatement.update(parsed.updateQuery(), parsed.params(), query, template,
+                p -> getQuery(query));
     }
 
-    private UpdateQuery getQuery(String query, Params params) {
+    private UpdateQueryParams getQuery(String query) {
         var updateQuery = UpdateProvider.INSTANCE.apply(query);
-        return getQuery(params, updateQuery);
+        return parser.apply(updateQuery, CommunicationObserverParser.EMPTY);
     }
-
-    private UpdateQuery getQuery(Params params, org.eclipse.jnosql.communication.query.UpdateQuery updateQuery) {
-        var entity = CommunicationObserverParser.EMPTY.fireEntity(updateQuery.entity());
-
-        List<Element> set = new ArrayList<>();
-        for (UpdateItem updateItem : updateQuery.set()) {
-            var field = CommunicationObserverParser.EMPTY.fireSelectField(entity, updateItem.name());
-            var value = Values.get(updateItem.value(), params);
-            set.add(Element.of(field, value));
-        }
-        CriteriaCondition condition = updateQuery.where().map(c -> Conditions.getCondition(c, params, CommunicationObserverParser.EMPTY, entity))
-                .orElse(null);
-
-        return new DefaultUpdateQuery(entity, set, condition);
-    }
-
 }
