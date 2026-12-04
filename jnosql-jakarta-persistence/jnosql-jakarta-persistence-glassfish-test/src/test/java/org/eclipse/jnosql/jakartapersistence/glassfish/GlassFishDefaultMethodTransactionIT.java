@@ -114,6 +114,30 @@ class GlassFishDefaultMethodTransactionIT {
         assertOk("nested-transactional", "exists=true");
     }
 
+    @Test
+    @DisplayName("Page from a @Transactional repository interface is usable after the method's transaction ends")
+    void pageFromInterfaceTransactionalRepository() throws Exception {
+        assertOk("page-interface-transactional", "content=1 total=1 first=700");
+    }
+
+    @Test
+    @DisplayName("Page from a @Transactional repository read inside the caller transaction")
+    void pageInsideCallerTransaction() throws Exception {
+        assertOk("page-interface-transactional-inside-caller-tx", "content=1 total=1 first=710");
+    }
+
+    @Test
+    @DisplayName("Page from a @Transactional(REQUIRES_NEW) repository method stays usable after the caller commits")
+    void pageFromRequiresNewMethod() throws Exception {
+        assertOk("page-method-requires-new-inside-caller-tx", "content=1 total=1 first=720");
+    }
+
+    @Test
+    @DisplayName("Page from a repository method without @Transactional (regression)")
+    void pageFromPlainRepository() throws Exception {
+        assertOk("page-plain-no-annotation", "content=1 total=1 first=730");
+    }
+
     private static void assertOk(String scenario, String expected) throws Exception {
         HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(
                 URI.create("http://localhost:" + HTTP_PORT + "/" + APP + "/scenario?name=" + scenario)).build(),
@@ -173,7 +197,7 @@ class GlassFishDefaultMethodTransactionIT {
 
     private static int runAsadmin(String... args) throws Exception {
         List<String> command = new ArrayList<>();
-        command.add(glassfishHome.resolve("bin/asadmin").toString());
+        command.add(asadminScript().toString());
         command.addAll(List.of(args));
         Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -182,5 +206,10 @@ class GlassFishDefaultMethodTransactionIT {
         System.out.println("asadmin " + String.join(" ", args) + " -> " + process.exitValue() + "\n"
                 + output.toString(StandardCharsets.UTF_8));
         return process.exitValue();
+    }
+
+    private static Path asadminScript() {
+        String extension = System.getProperty("os.name", "").toLowerCase().contains("win") ? ".bat" : "";
+        return glassfishHome.resolve("bin").resolve("asadmin" + extension);
     }
 }
