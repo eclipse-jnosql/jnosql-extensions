@@ -47,7 +47,7 @@
     <properties>
         <!-- Dependency versions -->
         <jakarta.nosql.version>1.0.0-SNAPSHOT</jakarta.nosql.version>
-        <junit.version>5.10.2</junit.version>
+        <junit.version>5.14.5</junit.version>
         <weld.junit5.version>4.0.3.Final</weld.junit5.version>
         <testcontainers.version>1.19.8</testcontainers.version>
     </properties>
