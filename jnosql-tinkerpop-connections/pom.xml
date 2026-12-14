@@ -29,7 +29,7 @@
     <description>Eclipse JNoSQL connections to Apache Tinkerpop</description>
 
     <properties>
-        <tinkerpop.version>3.7.3</tinkerpop.version>
+        <tinkerpop.version>3.8.3</tinkerpop.version>
         <neo4j.connector.version>0.9-3.4.0</neo4j.connector.version>
     </properties>
 
@@ -60,7 +60,7 @@
         <dependency>
             <groupId>com.steelbridgelabs.oss</groupId>
             <artifactId>neo4j-gremlin-bolt</artifactId>
-            <version>0.4.2</version>
+            <version>0.4.6</version>
             <optional>true</optional>
         </dependency>
         <dependency>

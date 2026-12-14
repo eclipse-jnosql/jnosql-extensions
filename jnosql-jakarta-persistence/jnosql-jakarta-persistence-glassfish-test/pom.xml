@@ -27,7 +27,7 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <glassfish.version>8.0.5</glassfish.version>
-        <junit.version>5.10.2</junit.version>
+        <junit.version>5.14.5</junit.version>
         <failOnMissingWebXml>false</failOnMissingWebXml>
         <replace.driver>true</replace.driver>
     </properties>
@@ -52,7 +52,7 @@
         <plugins>
             <plugin>
                 <artifactId>maven-war-plugin</artifactId>
-                <version>3.4.0</version>
+                <version>3.5.1</version>
             </plugin>
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -64,7 +64,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.6.1</version>
+                <version>3.11.0</version>
                 <executions>
                     <execution>
                         <id>unpack-glassfish</id>
@@ -106,7 +106,7 @@
             </plugin>
             <plugin>
                 <artifactId>maven-failsafe-plugin</artifactId>
-                <version>3.2.5</version>
+                <version>3.7.0</version>
                 <executions>
                     <execution>
                         <goals>

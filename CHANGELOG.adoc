@@ -20,6 +20,15 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 === Changed
 
 - Update Meta processor to use Java to SourceVersion.RELEASE_21
+- Updated Hibernate Validator to 8.0.6.Final
+- Updated EclipseLink to 5.0.2
+- Updated Apache Derby to 10.17.1.0
+- Updated ClassGraph to 4.8.199
+- Updated Weld SE to 6.0.5.Final (Jakarta Persistence driver) and 7.0.1.Final (REST tests)
+- Updated Apache TinkerPop Neo4j Gremlin to 3.8.3 and neo4j-gremlin-bolt to 0.4.6
+- Updated JUnit Jupiter to 5.14.5 (Jakarta NoSQL TCK runner and GlassFish tests) and 5.12.2 (Jakarta Persistence TCK runner, the newest release compatible with Arquillian 1.9.2.Final)
+- Updated Testcontainers to 2.0.5 in the TCK runners
+- Updated the Jakarta TCK sigtest Maven plugin to 2.7 in the TCK runners
 
 == [1.1.20] - 2026-10-08
 

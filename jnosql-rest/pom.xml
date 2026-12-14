@@ -37,7 +37,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <microprofile.openapi.version>4.1.1</microprofile.openapi.version>
         <jersey.version>4.0.3</jersey.version>
-        <weld.se.version>7.0.0.Final</weld.se.version>
+        <weld.se.version>7.0.1.Final</weld.se.version>
         <weld.junit.version>5.0.3.Final</weld.junit.version>
     </properties>
 

@@ -56,9 +56,9 @@
 		<arquillian.version>1.8.0.Final</arquillian.version>
 		<junit.version>5.10.2</junit.version>
 		<shrinkwrap.version>1.2.6</shrinkwrap.version>
-		<sigtest.version>2.3</sigtest.version>
+		<sigtest.version>2.7</sigtest.version>
 		<weld.junit5.version>4.0.3.Final</weld.junit5.version>
-		<testcontainers.version>2.0.4</testcontainers.version>
+		<testcontainers.version>2.0.5</testcontainers.version>
 		<!-- Pointer to logging.properties file that has the java.util.logging
    configuration -->
 		<logging.config>${project.basedir}/logging.properties</logging.config>
@@ -164,7 +164,7 @@
 			</plugin>
 			<plugin>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<version>3.5.5</version>
+				<version>3.7.0</version>
 				<configuration>
 					<trimStackTrace>false</trimStackTrace>
 					<failIfNoTests>true</failIfNoTests>
