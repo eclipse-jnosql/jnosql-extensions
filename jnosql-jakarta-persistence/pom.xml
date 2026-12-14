@@ -35,8 +35,8 @@
 
     <properties>
         <eclipselink.version>5.0.2</eclipselink.version>
-        <!-- Newer Derby requires Java 21. Upgrade to 10.17.1.0 or newer when porting this to the main branch for 1.2.x -->
-        <derby.version>10.15.2.0</derby.version>
+        <!-- Derby 10.17 requires Java 21; 10.16 is the latest line that runs on Java 17 -->
+        <derby.version>10.16.1.1</derby.version>
     </properties>
 
     <profiles>
