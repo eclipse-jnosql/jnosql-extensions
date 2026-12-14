@@ -43,7 +43,7 @@
         <sigtest.version>2.7</sigtest.version>
         <weld.junit5.version>4.0.3.Final</weld.junit5.version>
         <weld.se.core.version>6.0.4.Final</weld.se.core.version>
-        <testcontainers.version>1.19.8</testcontainers.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
         <!-- Pointer to logging.properties file that has the java.util.logging
         configuration -->
         <logging.config>${project.basedir}/logging.properties</logging.config>
