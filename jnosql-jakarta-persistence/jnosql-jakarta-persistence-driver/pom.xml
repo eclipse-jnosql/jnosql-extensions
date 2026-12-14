@@ -141,7 +141,7 @@
         <dependency>
             <groupId>org.eclipse.persistence</groupId>
             <artifactId>eclipselink</artifactId>
-            <version>5.0.0-B09</version>
+            <version>5.0.2</version>
             <scope>test</scope>
         </dependency>
         <!-- Optional dependency, only needed at compile time-->
