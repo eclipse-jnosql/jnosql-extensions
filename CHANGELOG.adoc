@@ -28,7 +28,7 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 - Updated Apache TinkerPop Neo4j Gremlin to 3.8.3 and neo4j-gremlin-bolt to 0.4.6
 - Updated JUnit Jupiter to 5.14.5 in the TCK runners and GlassFish tests
 - Updated Arquillian to 1.10.2.Final in the TCK runners
-- Updated Testcontainers to 1.21.4 (Jakarta Persistence TCK runner) and 2.0.5 (Jakarta Data TCK runner)
+- Updated Testcontainers to 2.0.5 in the TCK runners
 - Updated the Jakarta TCK sigtest Maven plugin to 2.7 in the TCK runners
 
 == [1.1.20] - 2026-10-08
