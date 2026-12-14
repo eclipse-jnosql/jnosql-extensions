@@ -35,7 +35,7 @@
         <jakarta.data.tck.version>1.0.1</jakarta.data.tck.version>
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
         <jakarta.enterprise.cdi.version>4.1.0</jakarta.enterprise.cdi.version>
-        <eclipselink.version>5.0.0-B05</eclipselink.version>
+        <eclipselink.version>5.0.2</eclipselink.version>
 
         <arquillian.version>1.9.2.Final</arquillian.version>
         <junit.version>5.11.4</junit.version>
