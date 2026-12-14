@@ -126,7 +126,7 @@
                 </plugin>
                 <plugin>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.5.5</version>
+                    <version>3.7.0</version>
                     <configuration>
                         <trimStackTrace>false</trimStackTrace>
                         <failIfNoTests>true</failIfNoTests>
