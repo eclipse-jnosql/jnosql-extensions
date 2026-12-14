@@ -34,9 +34,9 @@
     </modules>
 
     <properties>
-        <eclipselink.version>5.0.0-B06</eclipselink.version>
-        <!-- Newer Derby requires Java 21. Upgrade to 10.17.1.0 or newer when porting this to the main branch for 1.2.x -->
-        <derby.version>10.15.2.0</derby.version>
+        <eclipselink.version>5.0.2</eclipselink.version>
+        <!-- Derby 10.17 requires Java 21; 10.16 is the latest line that runs on Java 17 -->
+        <derby.version>10.16.1.1</derby.version>
     </properties>
 
     <profiles>
@@ -61,7 +61,7 @@
             <plugins>
                 <plugin>
                     <artifactId>maven-enforcer-plugin</artifactId>
-                    <version>3.5.0</version>
+                    <version>3.7.0</version>
                     <executions>
                         <execution>
                             <id>enforce-maven</id>
@@ -98,7 +98,7 @@
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>flatten-maven-plugin</artifactId>
-                    <version>1.7.0</version>
+                    <version>1.10.1</version>
                     <configuration>
                         <flattenMode>ossrh</flattenMode>
                     </configuration>
@@ -124,7 +124,7 @@
  
                 <plugin>
                     <artifactId>maven-jar-plugin</artifactId>
-                    <version>3.4.2</version>
+                    <version>3.5.1</version>
                 </plugin>
             </plugins>
         </pluginManagement>
