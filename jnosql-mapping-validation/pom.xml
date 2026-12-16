@@ -29,7 +29,7 @@
 
 
     <properties>
-        <hibernate.validator.version>8.0.6.Final</hibernate.validator.version>
+        <hibernate.validator.version>9.0.1.Final</hibernate.validator.version>
         <el.impl.version>5.0.0-M1</el.impl.version>
     </properties>
 
@@ -64,7 +64,7 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.hibernate</groupId>
+            <groupId>org.hibernate.validator</groupId>
             <artifactId>hibernate-validator</artifactId>
             <version>${hibernate.validator.version}</version>
             <scope>test</scope>
