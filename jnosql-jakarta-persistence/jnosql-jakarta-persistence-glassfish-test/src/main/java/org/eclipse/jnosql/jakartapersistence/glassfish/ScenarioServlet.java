@@ -10,6 +10,8 @@
  */
 package org.eclipse.jnosql.jakartapersistence.glassfish;
 
+import jakarta.data.page.Page;
+import jakarta.data.page.PageRequest;
 import jakarta.inject.Inject;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -27,6 +29,12 @@ public class ScenarioServlet extends HttpServlet {
 
     @Inject
     private CallerManagedService service;
+
+    @Inject
+    private InterfaceTransactionalPageItemRepository interfaceTransactionalPageRepository;
+
+    @Inject
+    private MethodLevelPageItemRepository methodLevelPageRepository;
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -72,7 +80,48 @@ public class ScenarioServlet extends HttpServlet {
                 service.commitAfter(r -> r.addBothIfMissingTransactional(new Item(600L, "n1"), new Item(601L, "n2")));
                 return "exists=" + (service.exists(600L) && service.exists(601L));
             }
+            case "page-interface-transactional" -> {
+                seed("paged1", 700L);
+                // Called without a caller transaction: the container's @Transactional interceptor creates one
+                // for the method and commits it as the method returns; reading the Page afterwards must work
+                return describe(interfaceTransactionalPageRepository
+                        .findByNameLike("paged1%", PageRequest.ofPage(1).size(10)));
+            }
+            case "page-interface-transactional-inside-caller-tx" -> {
+                seed("paged2", 710L);
+                // The repository joins the caller's transaction and may keep the Page lazy: it is read inside
+                return service.within(() -> describe(interfaceTransactionalPageRepository
+                        .findByNameLike("paged2%", PageRequest.ofPage(1).size(10))));
+            }
+            case "page-method-requires-new-inside-caller-tx" -> {
+                seed("paged3", 720L);
+                // REQUIRES_NEW gives the method a transaction that ends with it despite the open caller
+                // transaction; the Page must have been loaded there and stays readable after the commit
+                var page = service.within(() -> methodLevelPageRepository
+                        .findRequiresNew("paged3%", PageRequest.ofPage(1).size(10)));
+                return describe(page);
+            }
+            case "page-plain-no-annotation" -> {
+                seed("paged4", 730L);
+                // No @Transactional anywhere: the driver owns the transaction, pre-existing behavior
+                return describe(methodLevelPageRepository
+                        .findPlain("paged4%", PageRequest.ofPage(1).size(10)));
+            }
             default -> throw new IllegalArgumentException("Unknown scenario " + scenario);
         }
+    }
+
+    private void seed(String name, long id) throws Exception {
+        service.commitAfter(r -> {
+            if (r.findById(id).isEmpty()) {
+                r.insert(new Item(id, name));
+            }
+        });
+    }
+
+    private static String describe(Page<Item> page) {
+        var content = page.content();
+        return "content=" + content.size() + " total=" + page.totalElements()
+                + " first=" + (content.isEmpty() ? "none" : Long.toString(content.get(0).getId()));
     }
 }

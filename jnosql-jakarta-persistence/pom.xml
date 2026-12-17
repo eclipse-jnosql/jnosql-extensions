@@ -47,6 +47,13 @@
                 <module>jnosql-jakarta-persistence-glassfish-test</module>
             </modules>
         </profile>
+        <!-- Runs integration tests on a real WildFly distribution: mvn verify -Pwildfly-it -->
+        <profile>
+            <id>wildfly-it</id>
+            <modules>
+                <module>jnosql-jakarta-persistence-wildfly-test</module>
+            </modules>
+        </profile>
     </profiles>
 
     <pluginRepositories>

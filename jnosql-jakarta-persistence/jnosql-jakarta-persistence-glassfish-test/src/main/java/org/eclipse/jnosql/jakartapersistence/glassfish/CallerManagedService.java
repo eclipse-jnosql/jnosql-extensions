@@ -15,6 +15,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.UserTransaction;
 
+import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 /**
@@ -38,6 +39,20 @@ public class CallerManagedService {
             throw e;
         }
         userTransaction.commit();
+    }
+
+    /** Runs {@code work} inside a caller-managed transaction, committing it afterwards, and returns its result. */
+    public <T> T within(Callable<T> work) throws Exception {
+        userTransaction.begin();
+        T result;
+        try {
+            result = work.call();
+        } catch (Exception e) {
+            userTransaction.rollback();
+            throw e;
+        }
+        userTransaction.commit();
+        return result;
     }
 
     public void rollbackAfter(Consumer<ItemRepository> work) throws Exception {

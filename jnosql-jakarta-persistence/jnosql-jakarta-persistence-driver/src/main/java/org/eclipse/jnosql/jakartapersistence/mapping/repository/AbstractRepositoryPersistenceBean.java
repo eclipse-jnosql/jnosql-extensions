@@ -117,7 +117,8 @@ public abstract class AbstractRepositoryPersistenceBean<T> extends AbstractBean<
 
         T proxy = (T) Proxy.newProxyInstance(type.getClassLoader(), new Class[]{type}, handler);
 
-        return CdiUtil.copyInterceptors(proxy, type, context, beanManager);
+        return CdiUtil.copyInterceptors(proxy, type, context, beanManager,
+                new EntityManagerTransactionDetector(template.entityManager()));
     }
 
     /**
