@@ -36,6 +36,7 @@ import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -93,7 +94,45 @@ public class UserCrudRepositoryLiteKeyValueTest {
 
             userRepository.deleteById(id);
 
-            verify(template, times(1)).delete(eq(id));
+            verify(template, times(1)).deleteByKey(eq(id));
+        }
+
+
+        @Test
+        @DisplayName("Should delete every identifier and keep the others")
+        void shouldDeleteByIdIn() {
+            Iterable<String> ids = Arrays.asList("ada", "grace");
+
+            userRepository.deleteByIdIn(ids);
+
+            verify(template, times(1)).deleteByKeys(eq(ids));
+            verifyNoMoreInteractions(template);
+        }
+
+
+        @Test
+        @DisplayName("Should delete the entity by its identifier")
+        void shouldDeleteByEntity() {
+            User user = new User("ada", "Ada", 36);
+
+            userRepository.delete(user);
+
+            verify(template, times(1)).deleteByKey(eq("ada"));
+            verifyNoMoreInteractions(template);
+        }
+
+
+        @Test
+        @DisplayName("Should delete every given entity and keep the others")
+        void shouldDeleteAllGivenEntities() {
+            User ada = new User("ada", "Ada", 36);
+            User grace = new User("grace", "Grace", 85);
+
+            userRepository.deleteAll(List.of(ada, grace));
+
+            verify(template, times(1)).deleteByKey(eq("ada"));
+            verify(template, times(1)).deleteByKey(eq("grace"));
+            verifyNoMoreInteractions(template);
         }
     }
 
