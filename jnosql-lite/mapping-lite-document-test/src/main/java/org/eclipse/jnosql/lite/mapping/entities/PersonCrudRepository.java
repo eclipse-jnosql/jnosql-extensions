@@ -21,6 +21,7 @@ import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.data.repository.By;
 import jakarta.data.repository.Find;
+import jakarta.data.repository.Insert;
 import jakarta.data.repository.OrderBy;
 import jakarta.data.repository.Param;
 import jakarta.data.repository.Query;
@@ -119,5 +120,8 @@ public interface PersonCrudRepository extends NoSQLRepository<Person, Long> {
 
     @Find
     CompletableFuture<Boolean> futureBoolean(@By("name") String name);
+
+    @Insert
+    CompletableFuture<Person> insertAsync(Person person);
 
 }
