@@ -44,6 +44,7 @@ import org.junit.jupiter.api.Nested;
 import org.assertj.core.api.SoftAssertions;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.eq;
@@ -93,6 +94,23 @@ class PersonCrudRepositoryTest {
             Iterable<Person> savedPersons = personRepository.saveAll(persons);
             assertThat(savedPersons).as("value of savedPersons").isNotNull();
             verify(template, Mockito.times(2)).insert(new Person());
+        }
+    }
+
+    @Nested
+    @DisplayName("When an asynchronous mutation is declared")
+    class WhenAsynchronousMutationIsDeclared {
+
+        @Test
+        @DisplayName("Should reject it instead of casting the synchronous result to CompletableFuture")
+        void shouldRejectAsynchronousInsert() {
+            Person person = new Person();
+
+            assertThatThrownBy(() -> personRepository.insertAsync(person))
+                    .isInstanceOf(UnsupportedOperationException.class)
+                    .hasMessageContaining("Asynchronous return types are supported only by find and select");
+
+            verify(template, Mockito.never()).insert(any(Person.class));
         }
     }
 

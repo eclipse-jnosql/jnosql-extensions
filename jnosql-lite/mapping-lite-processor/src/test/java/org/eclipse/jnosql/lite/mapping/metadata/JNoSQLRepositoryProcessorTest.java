@@ -41,6 +41,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
@@ -48,6 +51,8 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
@@ -664,5 +669,50 @@ class JNoSQLRepositoryProcessorTest {
         }
     }
 
+    @Nested
+    @DisplayName("WhenReturnTypeIsAsynchronous")
+    class WhenReturnTypeIsAsynchronous {
+
+        @ParameterizedTest
+        @EnumSource(value = RepositoryMethodType.class, names = {"INSERT", "UPDATE", "SAVE", "DELETE", "DELETE_BY",
+                "COUNT_BY", "COUNT_ALL", "EXISTS_BY", "CURSOR_PAGINATION", "PROVIDER_OPERATION"})
+        @DisplayName("Should reject asynchronous return types on methods the core does not run asynchronously")
+        void shouldRejectAsynchronousMutations(RepositoryMethodType type) {
+            for (Class<?> returnType : new Class<?>[]{CompletionStage.class, CompletableFuture.class}) {
+                Mockito.when(repositoryMetadata.find(methodSignatureKey)).thenReturn(Optional.of(repositoryMethod));
+                Mockito.when(repositoryMethod.type()).thenReturn(type);
+                Mockito.when(repositoryMethod.returnType()).thenReturn(Optional.of(returnType));
+
+                var processor = JNoSQLRepositoryProcessor.of(template, entityMetadata, repositoryMetadata,
+                        repositoryOperationProvider);
+
+                Assertions.assertThatThrownBy(() -> processor.invokeRepositoryMethod(methodSignatureKey,
+                                new Object[]{"value"}))
+                        .isInstanceOf(UnsupportedOperationException.class)
+                        .hasMessageContaining("Asynchronous return types are supported only by find and select")
+                        .hasMessageContaining(type.name());
+            }
+            Mockito.verifyNoInteractions(repositoryOperationProvider);
+        }
+
+        @ParameterizedTest
+        @ValueSource(classes = {CompletionStage.class, CompletableFuture.class})
+        @DisplayName("Should keep executing asynchronous find methods")
+        void shouldExecuteAsynchronousFind(Class<?> returnType) {
+            Mockito.when(repositoryMetadata.find(methodSignatureKey)).thenReturn(Optional.of(repositoryMethod));
+            Mockito.when(repositoryMethod.type()).thenReturn(RepositoryMethodType.FIND_BY);
+            Mockito.when(repositoryMethod.returnType()).thenReturn(Optional.of(returnType));
+            Mockito.when(repositoryOperationProvider.findByOperation()).thenReturn(findByOperation);
+            Mockito.when(findByOperation.execute(ArgumentMatchers.any()))
+                    .thenReturn(CompletableFuture.completedFuture("result"));
+
+            var processor = JNoSQLRepositoryProcessor.of(template, entityMetadata, repositoryMetadata,
+                    repositoryOperationProvider);
+
+            CompletionStage<String> result = processor.invokeRepositoryMethod(methodSignatureKey, new Object[]{"value"});
+
+            Assertions.assertThat(result.toCompletableFuture()).isCompletedWithValue("result");
+        }
+    }
 
 }

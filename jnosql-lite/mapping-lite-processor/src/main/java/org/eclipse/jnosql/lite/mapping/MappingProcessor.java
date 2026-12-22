@@ -20,6 +20,7 @@ import com.github.mustachejava.MustacheFactory;
 import org.eclipse.jnosql.lite.mapping.entity.EntitiesMetadataModel;
 import org.eclipse.jnosql.lite.mapping.processing.MappingResult;
 import org.eclipse.jnosql.lite.mapping.processing.MetadataAppender;
+import org.eclipse.jnosql.lite.mapping.repository.metadata.RepositoriesMetadataModel;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.Filer;
@@ -28,6 +29,7 @@ import javax.annotation.processing.SupportedAnnotationTypes;
 import javax.annotation.processing.SupportedSourceVersion;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.util.Elements;
 import javax.tools.Diagnostic;
 import javax.tools.FileObject;
 import javax.tools.JavaFileObject;
@@ -60,6 +62,8 @@ public class MappingProcessor extends AbstractProcessor {
 
     private static final Logger LOGGER = Logger.getLogger(MappingProcessor.class.getName());
     private static final String TEMPLATE = "entities_metadata.mustache";
+    private static final String REPOSITORIES_TEMPLATE = "repositories_metadata.mustache";
+    private static final String REPOSITORY_ANNOTATION = "jakarta.data.repository.Repository";
 
     private static final Map<String, String> SPI_FILES = Map.of(
             "org.eclipse.jnosql.mapping.metadata.EntitiesMetadata",
@@ -75,8 +79,12 @@ public class MappingProcessor extends AbstractProcessor {
 
     private final Mustache template;
 
+    private final Mustache repositoriesTemplate;
+
     public MappingProcessor() {
-        this.template = createTemplate();
+        MustacheFactory factory = new DefaultMustacheFactory();
+        this.template = factory.compile(TEMPLATE);
+        this.repositoriesTemplate = factory.compile(REPOSITORIES_TEMPLATE);
     }
 
     @Override
@@ -99,6 +107,7 @@ public class MappingProcessor extends AbstractProcessor {
         try {
             if (!mappingResults.isEmpty()) {
                 createEntitiesMetadata(mappingResults);
+                createEmptyRepositoriesMetadataIfAbsent(roundEnv);
 
                 LOGGER.info("Appending the metadata interfaces");
                 createResources();
@@ -121,6 +130,30 @@ public class MappingProcessor extends AbstractProcessor {
         }
     }
 
+    /**
+     * {@code LiteEntitiesMetadata} and the repository producers depend on {@code LiteRepositoriesMetadata}, which
+     * {@link RepositoryMetadataProcessor} only generates when the application declares a repository. Applications
+     * that use only the template API get an empty implementation instead.
+     */
+    private void createEmptyRepositoriesMetadataIfAbsent(RoundEnvironment roundEnv) throws IOException {
+        RepositoriesMetadataModel metadata = new RepositoriesMetadataModel(List.of());
+        Elements elements = processingEnv.getElementUtils();
+        if (elements.getTypeElement(metadata.getQualified()) != null || hasRepositories(roundEnv)) {
+            return;
+        }
+        LOGGER.info("No repository found, creating an empty RepositoriesMetadata class");
+        Filer filer = processingEnv.getFiler();
+        JavaFileObject fileObject = filer.createSourceFile(metadata.getQualified());
+        try (Writer writer = fileObject.openWriter()) {
+            repositoriesTemplate.execute(writer, metadata);
+        }
+    }
+
+    private boolean hasRepositories(RoundEnvironment roundEnv) {
+        TypeElement repository = processingEnv.getElementUtils().getTypeElement(REPOSITORY_ANNOTATION);
+        return repository != null && !roundEnv.getElementsAnnotatedWith(repository).isEmpty();
+    }
+
     private void createResources() throws IOException {
         LOGGER.info("Creating the SPI files, total: " + SPI_FILES.size());
         for (Map.Entry<String, String> entry : SPI_FILES.entrySet()) {
@@ -138,11 +171,6 @@ public class MappingProcessor extends AbstractProcessor {
         pw.close();
     }
 
-
-    private Mustache createTemplate() {
-        MustacheFactory factory = new DefaultMustacheFactory();
-        return factory.compile(TEMPLATE);
-    }
 
     private void error(Exception exception) {
         processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR, "failed to write extension file: "

@@ -114,12 +114,12 @@ public class {{className}} implements {{repository}} {
     @Override
     public void deleteById({{keyType}} id) {
         requireNonNull(id, "id is required");
-        this.template.delete(id);
+        this.template.deleteByKey(id);
     }
 
     public void deleteByIdIn(Iterable<{{keyType}}> ids) {
         requireNonNull(ids, "ids is required");
-        this.template.delete(ids);
+        this.template.deleteByKeys(ids);
     }
 
     @Override
@@ -174,7 +174,7 @@ public class {{className}} implements {{repository}} {
         requireNonNull(entity, "entity is required");
 
         this.lifecycleEventHandler.preDelete(entity);
-        this.template.delete(getIdField().read(entity));
+        this.template.deleteByKey(getIdField().read(entity));
         this.lifecycleEventHandler.postDelete(entity);
     }
 

@@ -20,9 +20,14 @@ import org.eclipse.jnosql.mapping.metadata.repository.MethodSignatureKey;
 import org.eclipse.jnosql.mapping.metadata.repository.RepositoryMetadata;
 import org.eclipse.jnosql.mapping.core.repository.RepositoryOperationProvider;
 import org.eclipse.jnosql.mapping.metadata.repository.RepositoryMethod;
+import org.eclipse.jnosql.mapping.metadata.repository.RepositoryMethodType;
 import org.eclipse.jnosql.mapping.metadata.repository.spi.RepositoryInvocationContext;
 
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.logging.Logger;
 
 /**
@@ -50,6 +55,9 @@ import java.util.logging.Logger;
 public final class JNoSQLRepositoryProcessor {
 
     private static final Logger LOGGER = Logger.getLogger(JNoSQLRepositoryProcessor.class.getName());
+
+    private static final Set<RepositoryMethodType> ASYNC_SUPPORTED_TYPES = EnumSet.of(RepositoryMethodType.FIND_BY,
+            RepositoryMethodType.FIND_ALL, RepositoryMethodType.QUERY, RepositoryMethodType.PARAMETER_BASED);
 
     private final Template template;
 
@@ -96,6 +104,7 @@ public final class JNoSQLRepositoryProcessor {
         var repositoryMethod = repositoryMetadata.find(methodSignatureKey).orElseThrow(() -> new IllegalArgumentException("Method not found:" +
                 " " + methodSignatureKey));
 
+        checkAsyncSupport(methodSignatureKey, repositoryMethod);
         var context = repositoryInvocationContext(params, repositoryMethod);
         return switch (repositoryMethod.type()) {
             case INSERT -> repositoryOperationProvider.insertOperation().execute(context);
@@ -128,6 +137,18 @@ public final class JNoSQLRepositoryProcessor {
      */
     public void invokeRepositoryVoidMethod(MethodSignatureKey methodSignatureKey, Object[] params) {
         invokeRepositoryMethod(methodSignatureKey, params);
+    }
+
+    // Mirrors the reflection-based mapping: only find and select methods can be asynchronous.
+    private void checkAsyncSupport(MethodSignatureKey methodSignatureKey, RepositoryMethod method) {
+        var type = method.type();
+        boolean async = method.returnType()
+                .filter(returnType -> CompletionStage.class.equals(returnType) || CompletableFuture.class.equals(returnType))
+                .isPresent();
+        if (async && !ASYNC_SUPPORTED_TYPES.contains(type)) {
+            throw new UnsupportedOperationException("Asynchronous return types are supported only by find and select"
+                    + " query methods, but the " + type + " method " + methodSignatureKey + " returns an asynchronous type");
+        }
     }
 
     private RepositoryInvocationContext repositoryInvocationContext(Object[] params, RepositoryMethod method) {
