@@ -98,5 +98,8 @@ accessible constructor, otherwise `MappingIntrospector` throws a `ValidationExce
 - `elementType()` is async-aware: `CompletionStage<Optional<P>>`, `CompletionStage<List<P>>` and
   `CompletableFuture<P>` all resolve to `P`.
 - Execution reuses the core return handlers and executor; Lite adds no executor or reflection.
-- Limitation: unlike the reflection-based mapping, Lite does not reject async return types on
-  method kinds the core does not support asynchronously.
+- Only find and select methods (`FIND_BY`, `FIND_ALL`, `QUERY`, `PARAMETER_BASED`) may return
+  `CompletionStage` or `CompletableFuture`. As in the reflection-based mapping, `JNoSQLRepositoryProcessor`
+  rejects asynchronous insert, update, save and delete methods with `UnsupportedOperationException`
+  instead of failing with a `ClassCastException`. The Lite check runs on the first invocation of the
+  method, not when the repository is created.
