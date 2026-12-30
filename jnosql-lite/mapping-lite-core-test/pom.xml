@@ -38,4 +38,48 @@
             <scope>provided</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-compile</id>
+                        <configuration>
+                            <excludes>
+                                <exclude>org/eclipse/jnosql/lite/mapping/entities/repository/ActorRepository.java</exclude>
+                                <exclude>org/eclipse/jnosql/lite/mapping/entities/repository/ComputerRepository.java</exclude>
+                                <exclude>org/eclipse/jnosql/lite/mapping/entities/repository/PersonRepository.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- These repositories are invalid on purpose (unknown attributes, unused parameters, mismatched key types): the tests assert the metadata Lite generates for them. The Lite
+                             processor writes its metadata once per compilation, so after every source passed in ERROR mode above, the
+                             module is compiled again in WARN mode to include the fixtures in the generated metadata. -->
+                        <id>non-standard-lifecycle-compile</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>-Ajnosql.mapping.validation.mode=WARN</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <configuration>
+                    <!-- The second compilation registers target/generated-sources as a source root, which Checkstyle would then lint. -->
+                    <sourceDirectories>
+                        <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
+                    </sourceDirectories>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

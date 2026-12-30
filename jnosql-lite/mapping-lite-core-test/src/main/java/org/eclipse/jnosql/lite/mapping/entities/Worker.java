@@ -20,7 +20,7 @@ import jakarta.nosql.Column;
 import jakarta.nosql.Convert;
 
 @Entity
-public class Worker extends Person {
+public class Worker extends BasePerson {
 
     @Column
     @Convert(MoneyConverter.class)

@@ -21,7 +21,6 @@ import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.data.repository.By;
 import jakarta.data.repository.Find;
-import jakarta.data.repository.Insert;
 import jakarta.data.repository.OrderBy;
 import jakarta.data.repository.Param;
 import jakarta.data.repository.Query;
@@ -73,10 +72,10 @@ public interface PersonCrudRepository extends NoSQLRepository<Person, Long> {
     @Find
     CursoredPage<Person> findCursor(@By("name") String name, PageRequest pageRequest);
 
-    @Query("select * from Person where name = @name")
+    @Query("FROM Person WHERE name = :name")
     CursoredPage<Person> cursor(@Param("name") String name, PageRequest pageRequest);
 
-    @Query("select * from Person where name = @name")
+    @Query("FROM Person WHERE name = :name")
     Page<Person> offSet(@Param("name") String name, PageRequest pageRequest);
 
     @Find
@@ -120,8 +119,5 @@ public interface PersonCrudRepository extends NoSQLRepository<Person, Long> {
 
     @Find
     CompletableFuture<Boolean> futureBoolean(@By("name") String name);
-
-    @Insert
-    CompletableFuture<Person> insertAsync(Person person);
 
 }

@@ -33,11 +33,11 @@ public interface PersonRepository extends NoSQLRepository<Person, Long> {
 
     List<Person> findByName(String name);
 
-    List<Person> findByNameOrderbyId(String name);
+    List<Person> findByNameOrderById(String name);
 
     Page<Person> findByName(String name, PageRequest pageRequest);
 
-    @Query("select * from Person where name = @name")
+    @Query("FROM Person WHERE name = :name")
     List<Person> query(@Param("name") String name);
 
     boolean existsByName(String name);
@@ -53,34 +53,16 @@ public interface PersonRepository extends NoSQLRepository<Person, Long> {
     void insertPersonVoid(Person person);
 
     @Insert
-    int insertPersonInt(Person person);
-
-    @Insert
-    long insertPersonLong(Person person);
-
-    @Insert
     Iterable<Person> insertIterable(List<Person> people);
 
     @Insert
     void insertIterableVoid(List<Person> people);
 
     @Insert
-    int insertIterableInt(List<Person> people);
-
-    @Insert
-    long insertIterableLong(List<Person> people);
-
-    @Insert
     Person[] insertArray(Person[] people);
 
     @Insert
     void insertArrayVoid(Person[] people);
-
-    @Insert
-    int insertArrayInt(Person[] people);
-
-    @Insert
-    long insertArrayLong(Person[] people);
 
     @Save
     Person savePerson(Person person);
@@ -89,34 +71,16 @@ public interface PersonRepository extends NoSQLRepository<Person, Long> {
     void savePersonVoid(Person person);
 
     @Save
-    int savePersonInt(Person person);
-
-    @Save
-    long savePersonLong(Person person);
-
-    @Save
     List<Person> saveIterable(List<Person> people);
 
     @Save
     void saveIterableVoid(List<Person> people);
 
     @Save
-    int saveIterableInt(List<Person> people);
-
-    @Save
-    long saveIterableLong(List<Person> people);
-
-    @Save
     Person[] saveArray(Person[] people);
 
     @Save
     void saveArrayVoid(Person[] people);
-
-    @Save
-    int saveArrayInt(Person[] people);
-
-    @Save
-    long saveArrayLong(Person[] people);
 
     @Update
     Person updatePerson(Person person);
@@ -125,22 +89,10 @@ public interface PersonRepository extends NoSQLRepository<Person, Long> {
     void updatePersonVoid(Person person);
 
     @Update
-    int updatePersonInt(Person person);
-
-    @Update
-    long updatePersonLong(Person person);
-
-    @Update
     List<Person> updateIterable(List<Person> people);
 
     @Update
     void updateIterableVoid(List<Person> people);
-
-    @Update
-    int updateIterableInt(List<Person> people);
-
-    @Update
-    long updateIterableLong(List<Person> people);
 
     @Update
     Person[] updateArray(Person[] people);
@@ -148,44 +100,12 @@ public interface PersonRepository extends NoSQLRepository<Person, Long> {
     @Update
     void updateArrayVoid(Person[] people);
 
-    @Update
-    int updateArrayInt(Person[] people);
-
-    @Update
-    long updateArrayLong(Person[] people);
-    @Delete
-    boolean deletePerson(Person person);
-
     @Delete
     void deletePersonVoid(Person person);
-
-    @Delete
-    int deletePersonInt(Person person);
-
-    @Delete
-    boolean deleteIterable(List<Person> people);
 
     @Delete
     void deleteIterableVoid(List<Person> people);
 
     @Delete
-    int deleteIterableInt(List<Person> people);
-
-    @Delete
-    long deleteIterableLong(List<Person> people);
-
-    @Delete
-    boolean deleteArray(Person[] people);
-
-    @Delete
     void deleteArrayVoid(Person[] people);
-
-    @Delete
-    int deleteArrayInt(Person[] people);
-
-    @Delete
-    long deleteArrayLong(Person[] people);
-
-    @Delete
-    Long deletePersonLong(Person person);
 }

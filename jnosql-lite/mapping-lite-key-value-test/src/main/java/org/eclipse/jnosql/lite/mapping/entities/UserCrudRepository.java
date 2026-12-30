@@ -17,10 +17,6 @@ package org.eclipse.jnosql.lite.mapping.entities;
 import jakarta.data.repository.CrudRepository;
 import jakarta.data.repository.Repository;
 
-import java.util.List;
-
 @Repository
 public interface UserCrudRepository extends CrudRepository<User, String> {
-
-    List<User> findByName(String name);
 }

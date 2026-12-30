@@ -90,10 +90,10 @@ public class WorkerTest {
         @Test
         @DisplayName("Should create a new domain instance")
         void shouldCreateNewInstance() {
-            Person person = entityMetadata.newInstance();
+            BasePerson person = entityMetadata.newInstance();
             SoftAssertions.assertSoftly(soft -> {
                 soft.assertThat(person).as("value of person").isNotNull();
-                soft.assertThat(person).as("value of person").isInstanceOf(Person.class);
+                soft.assertThat(person).as("value of person").isInstanceOf(BasePerson.class);
             });
         }
 

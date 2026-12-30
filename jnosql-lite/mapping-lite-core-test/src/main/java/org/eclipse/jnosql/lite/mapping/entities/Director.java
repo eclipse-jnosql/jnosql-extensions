@@ -14,14 +14,13 @@
  */
 package org.eclipse.jnosql.lite.mapping.entities;
 
+import jakarta.nosql.Column;
 import jakarta.nosql.Embeddable;
 
-import jakarta.nosql.Entity;
-
-@Entity
 @Embeddable
 public class Director {
 
+    @Column
     private String name;
 
     public String getName() {
