@@ -93,9 +93,9 @@ public class ActorTest {
         @Test
         @DisplayName("Should create a new domain instance")
         void shouldCreateNewInstance() {
-            Person person = entityMetadata.newInstance();
+            BasePerson person = entityMetadata.newInstance();
             assertThat(person).as("value of person")
-                    .isNotNull().isInstanceOf(Person.class);
+                    .isNotNull().isInstanceOf(BasePerson.class);
         }
 
 
