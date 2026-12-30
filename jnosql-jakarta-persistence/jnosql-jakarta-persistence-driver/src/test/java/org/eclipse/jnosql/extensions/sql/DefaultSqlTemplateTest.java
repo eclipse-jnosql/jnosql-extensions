@@ -388,7 +388,7 @@ class DefaultSqlTemplateTest {
             template.insert(Computer.of("ThinkPad", 2023));
 
             List<Computer> result = template
-                    .query("SELECT c FROM Computer c")
+                    .query("FROM Computer")
                     .result();
 
             assertThat(result).hasSize(2);
@@ -401,7 +401,7 @@ class DefaultSqlTemplateTest {
             template.insert(Computer.of("ThinkPad", 2023));
 
             List<Computer> result = template
-                    .query("SELECT c FROM Computer c")
+                    .query("FROM Computer")
                     .<Computer>stream()
                     .toList();
 
@@ -414,7 +414,7 @@ class DefaultSqlTemplateTest {
             Computer computer = template.insert(Computer.of("MacBook", 2024));
 
             Optional<Computer> result = template
-                    .query("SELECT c FROM Computer c WHERE c.id = :id")
+                    .query("FROM Computer WHERE id = :id")
                     .bind("id", computer.getId())
                     .singleResult();
 
@@ -426,7 +426,7 @@ class DefaultSqlTemplateTest {
         @DisplayName("Should return empty when single result query returns no entity")
         void shouldReturnEmptyWhenSingleResultDoesNotExist() {
             Optional<Computer> result = template
-                    .query("SELECT c FROM Computer c WHERE c.id = :id")
+                    .query("FROM Computer WHERE id = :id")
                     .bind("id", 999L)
                     .singleResult();
 
@@ -453,7 +453,7 @@ class DefaultSqlTemplateTest {
             template.insert(Computer.of("ThinkPad", 2023));
 
             List<Computer> result = template
-                    .typedQuery("SELECT c FROM Computer c", Computer.class)
+                    .typedQuery("FROM Computer", Computer.class)
                     .result();
 
             assertThat(result).hasSize(2);
@@ -466,7 +466,7 @@ class DefaultSqlTemplateTest {
             template.insert(Computer.of("ThinkPad", 2023));
 
             List<Computer> result = template
-                    .typedQuery("SELECT c FROM Computer c", Computer.class)
+                    .typedQuery("FROM Computer", Computer.class)
                     .stream()
                     .toList();
 
@@ -479,7 +479,7 @@ class DefaultSqlTemplateTest {
             Computer computer = template.insert(Computer.of("MacBook", 2024));
 
             Optional<Computer> result = template
-                    .typedQuery("SELECT c FROM Computer c WHERE c.id = :id", Computer.class)
+                    .typedQuery("FROM Computer WHERE id = :id", Computer.class)
                     .bind("id", computer.getId())
                     .singleResult();
 
@@ -491,7 +491,7 @@ class DefaultSqlTemplateTest {
         @DisplayName("Should return empty when the typed query matches no entity")
         void shouldReturnEmptyWhenTypedQueryReturnsNoResult() {
             Optional<Computer> result = template
-                    .typedQuery("SELECT c FROM Computer c WHERE c.id = :id", Computer.class)
+                    .typedQuery("FROM Computer WHERE id = :id", Computer.class)
                     .bind("id", 999L)
                     .singleResult();
 
@@ -509,7 +509,7 @@ class DefaultSqlTemplateTest {
         @Test
         @DisplayName("Should throw NullPointerException when type is null")
         void shouldThrowExceptionWhenTypeIsNull() {
-            assertThatThrownBy(() -> template.typedQuery("SELECT c FROM Computer c", null))
+            assertThatThrownBy(() -> template.typedQuery("FROM Computer", null))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessage("type is null");
         }
