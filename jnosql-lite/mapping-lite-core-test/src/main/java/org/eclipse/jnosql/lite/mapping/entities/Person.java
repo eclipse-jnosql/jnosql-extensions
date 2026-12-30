@@ -14,70 +14,8 @@
  */
 package org.eclipse.jnosql.lite.mapping.entities;
 
-import jakarta.nosql.Column;
 import jakarta.nosql.Entity;
-import jakarta.nosql.Id;
-import jakarta.nosql.MappedSuperclass;
-
-import java.util.List;
 
 @Entity
-@MappedSuperclass
-public class Person {
-
-    @Id
-    private Long id;
-
-    @Column("native")
-    private String username;
-
-    @Column
-    @CustomAnnotation("email")
-    private String email;
-
-    @Column
-    private List<String> contacts;
-
-    @Column
-    private Animal pet;
-
-    public String getUsername() {
-        return username;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public List<String> getContacts() {
-        return contacts;
-    }
-
-    public void setContacts(List<String> contacts) {
-        this.contacts = contacts;
-    }
-
-    public Animal getPet() {
-        return pet;
-    }
-
-    public void setPet(Animal pet) {
-        this.pet = pet;
-    }
+public class Person extends BasePerson {
 }
