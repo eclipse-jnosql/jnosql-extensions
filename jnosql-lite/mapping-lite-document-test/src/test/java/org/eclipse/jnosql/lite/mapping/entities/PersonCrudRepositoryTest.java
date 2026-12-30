@@ -69,6 +69,9 @@ class PersonCrudRepositoryTest {
     @InjectMocks
     private PersonCrudRepositoryLiteDocument personRepository;
 
+    @InjectMocks
+    private PersonNonStandardLifecycleRepositoryLiteDocument nonStandardLifecycleRepository;
+
     @Nested
     @DisplayName("When entities are saved")
     class WhenTheEntitiesAreSaved {
@@ -106,7 +109,7 @@ class PersonCrudRepositoryTest {
         void shouldRejectAsynchronousInsert() {
             Person person = new Person();
 
-            assertThatThrownBy(() -> personRepository.insertAsync(person))
+            assertThatThrownBy(() -> nonStandardLifecycleRepository.insertAsync(person))
                     .isInstanceOf(UnsupportedOperationException.class)
                     .hasMessageContaining("Asynchronous return types are supported only by find and select");
 
