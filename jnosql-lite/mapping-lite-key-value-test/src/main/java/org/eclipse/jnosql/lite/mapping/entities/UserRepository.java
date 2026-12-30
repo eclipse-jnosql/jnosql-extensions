@@ -17,10 +17,6 @@ package org.eclipse.jnosql.lite.mapping.entities;
 import jakarta.data.repository.Repository;
 import org.eclipse.jnosql.mapping.NoSQLRepository;
 
-import java.util.List;
-
 @Repository
 public interface UserRepository extends NoSQLRepository<User, String> {
-
-    List<User> findByName(String name);
 }
